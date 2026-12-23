@@ -1,0 +1,33 @@
+# Ghost Protocol: sniper multiplayer
+
+## Why
+
+The [game concept](../../../../CONCEPT.md) calls for quick multiplayer firefights where everyone has the same scoped rifle. A player should be able to open a browser, join friends or add a bot, and get straight into a duel without learning a simulation or unlocking gear.
+
+## What Changes
+
+- Build a first-person arcade shooter with a gritty, almost apocalyptic look. Keep aiming responsive straight out of a sprint and make respawns short.
+- Make the five-round hunting rifle the only weapon by default. Offer a backup pistol as a room rule, not a player upgrade.
+- Keep only the loaded round count permanently on screen. Use the scope, sound, environmental motion and visible impacts for feedback.
+- Support Team Deathmatch and Free for All on six layouts of one map, with shared dynamic weather and optional scoped aim assistance.
+- Serve the browser client and authoritative matches from one deployable application.
+
+## Capabilities
+
+### New Capabilities
+
+- [game-sessions](specs/game-sessions/spec.md): Room discovery, admission, lobby rules, teams and bots.
+- [match-rules](specs/match-rules/spec.md): Round lifecycle, scoring, server authority, death and respawn.
+- [sniper-combat](specs/sniper-combat/spec.md): Movement, aiming, weapon handling, damage and the optional sidearm.
+- [player-view](specs/player-view/spec.md): First-person presentation, HUD, sound, identification and accessibility.
+- [weather-ballistics](specs/weather-ballistics/spec.md): Shared weather, shot flight and the scoped correction aid.
+- [arena-layouts](specs/arena-layouts/spec.md): Playable boundaries, routes, cover and spawn safety.
+- [game-delivery](specs/game-delivery/spec.md): Standalone hosting, redistributable assets, image publishing and deployment.
+
+### Modified Capabilities
+
+None. This is the initial game specification.
+
+## Impact
+
+The [design](design.md) splits the work between `GhostProtocol.API`, `GhostProtocol.UI`, `GhostProtocol.Docker`, `GhostProtocol.Kubernetes` and GitHub Actions. The [implementation checklist](tasks.md) starts with a playable two-participant Team Deathmatch on a single small layout before expanding to the full game.

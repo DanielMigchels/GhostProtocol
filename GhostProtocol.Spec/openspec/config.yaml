@@ -1,0 +1,8 @@
+schema: spec-driven
+
+context: |
+  Ghost Protocol is a first-person, sniper-only arcade FPS for desktop browsers.
+  Keep the gritty presentation, minimal HUD, fast encounters and short respawns.
+  The source concept is ../CONCEPT.md relative to GhostProtocol.Spec.
+  GhostProtocol.API is the authoritative C# server and hosts the GhostProtocol.UI SPA.
+  Ship the game standalone with original or freely redistributable open assets.

@@ -1,0 +1,13 @@
+**
+!GhostProtocol.API/
+!GhostProtocol.API/*.cs
+!GhostProtocol.API/*.csproj
+!GhostProtocol.UI/
+!GhostProtocol.UI/*.js
+!GhostProtocol.UI/*.css
+!GhostProtocol.UI/*.html
+!GhostProtocol.UI/*.json
+GhostProtocol.UI/node_modules/
+GhostProtocol.API/bin/
+GhostProtocol.API/obj/
+GhostProtocol.API/wwwroot/

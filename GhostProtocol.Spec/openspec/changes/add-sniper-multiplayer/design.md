@@ -1,0 +1,57 @@
+# Design
+
+## Context
+
+The game is a desktop browser FPS. The visual reference is weathered equipment, rough concrete, tall grass and muted colours. The pacing reference is a quick respawn shooter. The environment supports readable fights; no story, named landmarks or navigation objectives are required.
+
+## Goals / Non-Goals
+
+**Goals:** Let a solo player with a bot and two friends in separate browsers play the same rules. Support both quick scoped shots and deliberate long-range duels. Keep feedback readable without a persistent tactical overlay.
+
+**Non-goals:** Third-person play, a campaign, survival systems, weapon progression, a loadout economy, a map editor or a detailed ballistics simulator. The first playable version does not require every layout or production deployment.
+
+## Decisions
+
+### Start with the smallest complete match
+
+Build one small section with protected spawns, an open sightline and a shorter covered route. Connect the menu, lobby, live match, results and return to lobby before expanding the map. Use the full Team Deathmatch scoring rules even for two participants; the ten-minute clock bounds a low-scoring game.
+
+For the first playtest, record time from gaining control to first contact, time from death to regaining control, and whether the player can raise the scope immediately after sprinting. Compare quick and deliberate play on the same layout. Investigate long empty runs, forced waits and deaths before a player can move.
+
+### Keep input local and outcomes authoritative
+
+`GhostProtocol.UI` captures keyboard and mouse input, renders the 3D world and immediately presents camera movement and aim transitions. `GhostProtocol.API` accepts player intent, validates movement and weapon state, advances the shared match and returns authoritative updates. The client reconciles predicted motion and ammunition with those updates. It never awards its own kills.
+
+| State | Owner | What clients need |
+| --- | --- | --- |
+| Room and lobby | Server | Public summary before entry; roster, chat and selected rules for members |
+| Active player | Server | Own pose, weapon, ammunition, injury and life state |
+| Other players | Server | Relevant visible poses, team cues and audible events, not an all-player tracking feed |
+| Round | Server | Layout, weather, clock, score and final result |
+| Camera and preferences | Local client | Field of view, motion, reticle contrast, caption and scoreboard state |
+
+Bots produce movement and weapon intents through the same gameplay rules. Difficulty changes decision delay and aim consistency, not the information available or the damage dealt.
+
+### Resolve a round once
+
+Use a lobby, a running round and a results phase. Freeze the selected rules at start. A death transitions a living participant to waiting for respawn exactly once. Resolve scoring before scheduling a respawn. Once a win condition or the Team Deathmatch deadline is reached, freeze the result and cancel outstanding respawns. A rematch creates fresh round state in the same lobby.
+
+### Make the scope part of the world
+
+Render magnification inside the lens while retaining an unmagnified, softly blurred periphery. Keep the camera at the player's eyes rather than moving it above cover. Use the same world geometry for shot obstruction and visible cover. Visual effects can be cheaper on low settings, but concealment and wind cues must survive.
+
+Use a shared weather timeline and a consistent flight model for server shots and the optional correction point. The aid samples a distance, not a target identity. Keep the short route playable with direct aim; tune visible drop and drift against the longest open route.
+
+### Package one game
+
+Build the SPA into the C# host and include the assets and licence notices in the container. Publish the game image from the repository workflow and deploy that image to the `ghostprotocol` namespace. Start with one match authority per room; distributing live matches across replicas is outside this change.
+
+## Risks / Trade-offs
+
+- **Short respawns versus safe spawns:** Provide multiple protected exits and reject exposed spawn points. If none is safe, retry rather than placing a player in view. Treat repeated delays as a layout defect.
+- **Atmosphere versus readability:** Compare the same scene on low and high presets. Check silhouettes, wind cues, friendly identification and visibility through grass, not just frame rate.
+- **Instant feedback versus network delay:** Start local camera and weapon animations immediately, but resolve hits and scores on the server. Exercise delayed and repeated input before tuning weapon cadence.
+
+## Tuning decisions for playtesting
+
+The concept fixes the rifle capacity, scoring and Team Deathmatch duration. It does not fix room capacity, exact respawn delay, scope magnification, bolt and reload timings, reserve ammunition, cumulative wound damage, pistol damage or wind strength. Tune these against the first playable match rather than treating guessed values as acceptance criteria.
