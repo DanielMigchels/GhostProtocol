@@ -45,27 +45,36 @@ async function until(condition, reason) {
 }
 async function enter(page) {
   await page.bringToFront();
-  await page.click('#resume');
+  await page.waitForSelector('#hud');
+  assert.ok(await page.isHidden('#pause'), 'Unexpected entry prompt');
+  assert.equal(await page.locator('#ammo').count(), 0);
   await page.waitForFunction(() => document.pointerLockElement?.id === 'world');
 }
 try {
   const { page: host, frames } = await client('North');
+  await host.click('#shuffle');
+  const generated = await host.inputValue('#name');
+  assert.match(generated, /^[A-Z][a-z]+ [1-6]-[1-9]$/);
+  assert.equal(await host.evaluate(() => localStorage.getItem('gp-name')), generated);
   await capture(host, 'home');
+  await host.fill('#name', 'North');
   await host.click('#create');
   await host.fill('#title', roomName);
   await host.fill('#password', 'sample-room');
   await host.click('#creation button');
   await host.waitForSelector('#lobby');
-  assert.equal(await host.isChecked('#pistol'), false);
-  await host.check('#pistol');
-  await until(() => frames.some((m) => m.type === 'lobby' && m.rules.pistol), 'Sidearm rule not applied');
+  assert.equal(await host.isChecked('#pistol'), true);
+  assert.equal(frames.find((m) => m.type === 'lobby').rules.pistol, true);
   const { page: guest, frames: guestFrames } = await client('South');
   await guest.click('#join');
   const roomButton = guest.locator('#roomList button').filter({ hasText: roomName });
   await roomButton.focus();
   await host.uncheck('#aid');
   await roomButton.filter({ hasText: 'Aim aid off' }).waitFor();
-  assert.ok(await roomButton.evaluate((button) => button === document.activeElement), 'Refresh lost room focus');
+  assert.ok(
+    await roomButton.evaluate((button) => button === document.activeElement),
+    'Refresh lost room focus'
+  );
   await host.check('#aid');
   await roomButton.filter({ hasText: 'Aim aid on' }).waitFor();
   await roomButton.click();
@@ -77,7 +86,11 @@ try {
   await guest.fill('#entry', 'sample-room');
   await guest.click('#unlock button');
   await guest.waitForSelector('#lobby');
-  assert.ok(await guest.isDisabled('#mode'));
+  assert.equal(await guest.locator('#mode button:disabled').count(), 2);
+  await host.click('#mode [value=ffa]');
+  await guest.waitForSelector('#mode [value=ffa][aria-pressed=true]');
+  await host.click('#mode [value=tdm]');
+  await guest.waitForSelector('#mode [value=tdm][aria-pressed=true]');
   await guest.fill('#message', 'Ready for round one');
   await guest.click('#chat button');
   await guest.click('#ready');
@@ -88,7 +101,8 @@ try {
   );
   await capture(host, 'lobby');
   await host.click('#start');
-  await guest.waitForSelector('#pause');
+  await guest.waitForSelector('#hud');
+  assert.ok(await guest.isHidden('#pause'));
   await enter(host);
   const first = frames.find((m) => m.type === 'state');
   assert.equal(first.seen.length, 0);
@@ -96,6 +110,10 @@ try {
   assert.deepEqual(first.tickets, [50, 50]);
   assert.ok(guestFrames.some((m) => m.type === 'state' && m.wind === first.wind));
   await capture(host, 'spawn');
+  await host.keyboard.press('Escape');
+  await host.waitForSelector('#pause');
+  await host.keyboard.press('Escape');
+  await host.waitForSelector('#pause', { state: 'hidden' });
   await host.keyboard.down('Shift');
   await host.keyboard.down('w');
   await until(
@@ -126,7 +144,7 @@ try {
     () => frames.some((m) => m.type === 'state' && m.self.ammo === 4 && !m.self.cooldown),
     'Bolt did not close'
   );
-  await host.keyboard.press('q');
+  await host.mouse.wheel(0, 120);
   await until(
     () => frames.some((m) => m.type === 'state' && m.self.pistol && m.self.ammo === 10),
     'Pistol unavailable'
@@ -135,13 +153,38 @@ try {
     () => frames.some((m) => m.type === 'state' && m.self.pistol && !m.self.cooldown),
     'Pistol still switching'
   );
+  await capture(host, 'pistol');
+  await host.mouse.click(480, 320);
+  await until(
+    () =>
+      frames.some(
+        (m) => m.type === 'state' && m.self.sidearm === 9 && m.self.rifle === 4 && !m.self.cooldown
+      ),
+    'Sidearm shot'
+  );
   await host.keyboard.press('q');
-  await host.waitForFunction(() => document.querySelector('#ammo').textContent === '04');
+  await until(
+    () =>
+      frames.some(
+        (m) =>
+          m.type === 'state' &&
+          !m.self.pistol &&
+          m.self.sidearm === 9 &&
+          m.self.rifle === 4 &&
+          !m.self.cooldown
+      ),
+    'Rifle not restored'
+  );
   await host.keyboard.press('r');
-  await host.waitForFunction(() => document.querySelector('#ammo').textContent === '05');
+  await until(
+    () => frames.some((m) => m.type === 'state' && m.self.sidearm === 9 && m.self.rifle === 5),
+    'Rifle not reloaded'
+  );
   await host.keyboard.down('Tab');
   await host.waitForSelector('#score');
   await host.keyboard.up('Tab');
+  await guest.bringToFront();
+  if (await guest.isHidden('#pause')) await guest.keyboard.press('Escape');
   await guest.click('#pause .leave');
   await guest.waitForSelector('#home');
   await host.waitForSelector('#score');
@@ -155,12 +198,15 @@ try {
     () => frames.findLast((m) => m.type === 'lobby').rules.pistol === false,
     'Pistol still enabled'
   );
-  await host.selectOption('#mode', 'ffa');
+  await host.click('#mode [value=ffa]');
   await until(() => frames.findLast((m) => m.type === 'lobby').rules.mode === 'ffa', 'Mode change failed');
   await host.uncheck('#aid');
   await until(() => frames.findLast((m) => m.type === 'lobby').rules.aid === false, 'Aim aid still enabled');
   await host.click('#addBot');
-  await host.locator('#roster').getByText('Echo 01').waitFor();
+  await host
+    .locator('#roster')
+    .getByText(/^[A-Z][a-z]+ [1-6]-[1-9]$/)
+    .waitFor();
   frames.length = 0;
   await host.click('#start');
   await enter(host);
@@ -169,6 +215,7 @@ try {
     'No bot in match'
   );
   await host.keyboard.press('q');
+  await host.mouse.wheel(0, -100);
   await host.mouse.click(480, 320);
   await until(
     () => frames.some((m) => m.type === 'state' && m.self.ammo === 4),
@@ -190,7 +237,7 @@ try {
     await host.click('#create');
     await host.click('#creation button');
     await host.waitForSelector('#lobby');
-    await host.selectOption('#mode', 'ffa');
+    await host.click('#mode [value=ffa]');
     await until(
       () => frames.findLast((m) => m.type === 'lobby').rules.mode === 'ffa',
       'Rematch setup failed'
@@ -206,6 +253,7 @@ try {
         'Bot setup failed'
       );
     }
+    assert.equal(new Set(frames.findLast((m) => m.type === 'lobby').players.map((p) => p.name)).size, 9);
     frames.length = 0;
     guestFrames.length = 0;
     await host.click('#start');

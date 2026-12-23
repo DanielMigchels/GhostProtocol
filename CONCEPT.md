@@ -25,11 +25,11 @@ Keep the physical presence of a third-person game: look down to see muddy sleeve
 
 **Movement.** Walk, sprint, crouch and go prone. You can aim straight out of a sprint. A little scope sway settles naturally, or you can hold your breath to steady it sooner. No stamina bar.
 
-**Optional sidearm.** Matches are rifle-only by default. Hosts can enable a backup pistol for everyone. The left hand lowers the rifle to the left while the right draws the handgun. Keep both in view. No other primaries, explosives, perks or unlocks.
+**Backup pistol.** Enabled by default; hosts can opt into rifle-only play. Scroll or press Q to lower the rifle to the left while the right hand draws the handgun. Keep both in view. No other primaries, explosives, perks or unlocks.
 
 ## Almost no HUD
 
-The only persistent overlay is a small count of rounds in the current weapon. The reticle belongs to the optic. No hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed or directional damage arrows.
+Read the remaining rounds through windows in the magazines, not a HUD counter. The reticle belongs to the optic, with the rifle and bolt visible underneath. No hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed or directional damage arrows.
 
 | What you need to know | How the game tells you |
 | --- | --- |
@@ -51,11 +51,11 @@ At short range, aim directly at the other player. Bullet travel time, drop and w
 
 ## One map, six playable layouts
 
-Build three connected sections. Each needs to work as a complete multiplayer arena on its own, with long sightlines for sniper duels, shorter routes for aggressive play, changes in elevation and plenty of cover. No single position should overlook every route or see into a spawn.
+Fight through the open doors of the western foundry, climb the 16 m central sniper hill or thread the pass between the eastern peaks. Each core section works on its own. No single position should overlook every route or see into a spawn.
 
 - **Small:** West, Middle or East alone. Best for quick duels and small groups.
 - **Medium:** West + Middle or Middle + East.
-- **Large:** All three sections for a full lobby.
+- **Large:** Connect the three core sections with northern high ground and a southern freight yard for a cross-shaped arena.
 
 Give each layout its own spawn points and boundaries. Pick a size that keeps players running into each other regularly, even with only a few people online.
 
@@ -72,15 +72,9 @@ On death, cut briefly to black and respawn outside enemy sightlines, close to th
 
 Open straight onto a live 3D pan across the map. Keep **Create session** and **Join session** over the scene. Public rooms show their layout, rules, player count and ping. Private rooms can require a password.
 
-In the lobby, see the players, chat, ready up and preview the selected layout. The host chooses the mode, layout, pistol and aim-aid rules, swaps players between teams and fills empty places with bots.
+Roll a radio callsign or type your own. In the lobby, see the players, chat, ready up and preview the selected layout. The host chooses a highlighted mode button, layout, pistol and aim-aid rules, swaps players between teams and fills empty places with named bots. Start drops everyone into play. Escape toggles the local menu.
 
 **Easy, Medium and Hard** bots differ in reaction time and aim consistency. All use the same visibility, sound, weather and weapon rules as players. A solo player can start a room with just bots to learn the map.
-
-## First playable slice
-
-Start with one small section, two players or one player and a bot, Team Deathmatch and the rifle-only loadout. Include a long sightline and a short route between cover so both styles of play are possible.
-
-Focus the first playtest on three things: how quickly players find a fight after spawning, how responsive the scope feels coming out of a sprint and whether a player can respawn without immediately being shot again.
 
 ## Technical direction
 

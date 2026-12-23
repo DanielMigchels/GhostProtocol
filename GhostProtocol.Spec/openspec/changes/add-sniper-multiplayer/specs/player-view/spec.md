@@ -29,16 +29,23 @@ The rifle SHALL rise smoothly to the shoulder. Only the image inside the lens SH
 
 - **WHEN** an opponent crosses just outside the lens while the player aims
 - **THEN** the player can detect blurred movement outside the magnified image
+- **AND** the rifle receiver and bolt remain visible below the optic without covering the reticle
 - **AND** lowering the rifle restores the full clear view without a persistent reticle
 
 ### Requirement: Minimal play overlay
 
-The only persistent gameplay overlay SHALL be a small count of rounds loaded in the active weapon. The game SHALL NOT show a hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed, directional damage arrows, health bar or stamina bar.
+Both weapons SHALL show their own loaded cartridges through a physical magazine window when held at rest. The game SHALL NOT show an ammunition overlay, hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed, directional damage arrows, health bar or stamina bar.
 
 #### Scenario: Move and fire unscoped
 
 - **WHEN** a player walks, sprints and fires a loaded rifle without aiming
-- **THEN** the ammunition count decreases and no targeting or scoring overlay appears
+- **THEN** one cartridge disappears per accepted shot and no targeting or scoring overlay appears
+
+#### Scenario: Inspect the sidearm
+
+- **WHEN** the player empties the pistol
+- **THEN** the slide stays back and its magazine window is empty
+- **AND** a completed reload restores ten cases without changing the rifle magazine
 
 #### Scenario: Inspect standings
 

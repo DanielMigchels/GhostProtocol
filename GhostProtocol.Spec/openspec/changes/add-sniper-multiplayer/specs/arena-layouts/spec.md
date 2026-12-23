@@ -8,13 +8,13 @@ Use one connected map to support small duels and larger matches without making p
 
 ### Requirement: Six selectable layouts
 
-The host SHALL be able to select exactly six layouts from three connected sections of one map. Each layout SHALL have its own playable boundary and spawn set.
+The host SHALL be able to select exactly six layouts from one map with three core sections and two extensions. Each layout SHALL have its own playable boundary and spawn set.
 
 | Size | Available layouts |
 | --- | --- |
 | Small | West; Middle; East |
 | Medium | West + Middle; Middle + East |
-| Large | West + Middle + East |
+| Large | West + Middle + East + North + South |
 
 #### Scenario: Small duel
 
@@ -30,7 +30,22 @@ The host SHALL be able to select exactly six layouts from three connected sectio
 #### Scenario: Full map
 
 - **WHEN** the host selects Large
-- **THEN** all three sections are connected and available for play
+- **THEN** the rocky north approach and southern freight yard connect through Middle to form a cross
+- **AND** players and bots cannot traverse the missing corners or shoot through them
+
+### Requirement: Distinct terrain
+
+West SHALL contain an enterable roofed industrial hall. Middle SHALL feature a climbable 16 m sniper hill with cover and flanking lanes. East SHALL offer two offset peaks separated by a pass. Preview, movement and shot obstruction SHALL use the same terrain and bounds.
+
+#### Scenario: Shoot through the hall
+
+- **WHEN** players enter from opposite ends
+- **THEN** the floor is navigable, openings allow shots, and the roof and walls block them
+
+#### Scenario: Cross a summit
+
+- **WHEN** a player moves from the foot of the hill to the top
+- **THEN** the viewpoint rises with the ground and the crest blocks shots between the lower slopes
 
 ### Requirement: Multiple viable routes
 
@@ -45,6 +60,11 @@ Each section SHALL support a complete match with open long sightlines, shorter c
 ### Requirement: Safe spawn selection
 
 The server SHALL restrict spawns to the active layout, outside enemy sightlines and near routes into play. If every candidate is exposed, the server SHALL retry rather than place the player in direct view.
+
+#### Scenario: Full lobby
+
+- **WHEN** twelve players start a Free for All on any layout
+- **THEN** all spawn in separate protected positions and can sprint straight ahead for one second through the exit
 
 #### Scenario: One spawn is watched
 

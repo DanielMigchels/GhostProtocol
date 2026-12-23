@@ -18,7 +18,7 @@ Local container playtest: two Chromium clients agreed on the 20-kill result and 
 - [x] 2.1 Add the live map flyover, room list, public creation, password-protected entry, retry feedback and the empty-room-list state.
 - [x] 2.2 Add the shared roster, suit preview, ready states, lobby chat, layout preview and host-only team and rule controls.
 - [x] 2.3 Implement Free for All with individual scoring, no friendly cues and immediate victory at 20 kills.
-- [x] 2.4 Add the optional pistol, two-weapon draw animation and separate ammunition state, keeping new rooms rifle-only.
+- [x] 2.4 Add the optional pistol, two-weapon draw animation and separate ammunition state.
 - [x] 2.5 Add Easy, Medium and Hard bot behaviour and test perception, reaction delay and consistency against the same encounters.
 - [x] 2.6 Test admission, room isolation, host permissions, frozen match settings and rematches with fresh scores and equipment.
 
@@ -45,3 +45,11 @@ Local container playtest: two Chromium clients agreed on the 20-kill result and 
 - [ ] 5.3a Check missing-secret failure and publication with owner-provided registry credentials on GitHub Actions.
 - [x] 5.4 Add deployment, service and ingress manifests to `GhostProtocol.Kubernetes` for `ghostprotocol` and `ghostprotocol.danielmigchels.nl`.
 - [ ] 5.5 Verify the release through the configured ingress, from menu to shared match and back to the lobby.
+
+## 6. First playtest revisions
+
+- [x] 6.1 Redesign menu and lobby, add callsign generation for humans and bots and synchronize highlighted mode buttons.
+- [x] 6.2 Start in play, support Escape to resume, enable the pistol by default and add wheel switching.
+- [x] 6.3 Replace HUD ammunition with cartridge geometry, detail the sidearm and keep the rifle visible under the optic.
+- [x] 6.4 Build the western hall, central sniper hill, eastern peaks and northern and southern extensions. Update collision, navigation, fencing and preview.
+- [x] 6.5 Exercise protected full-room starts and forward exits on every layout and replay the two-browser flow.

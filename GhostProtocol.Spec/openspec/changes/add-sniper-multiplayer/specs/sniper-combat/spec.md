@@ -8,13 +8,13 @@ Make the same bolt-action rifle satisfying for quick close encounters and delibe
 
 ### Requirement: Equal starting equipment
 
-Every participant SHALL spawn wearing the same ghillie suit with a five-round bolt-action hunting rifle and standard scope. The default kit SHALL contain no other weapon. The game SHALL NOT grant perks, armour tiers, explosives, alternative primaries or unlock advantages.
+Every participant SHALL spawn wearing the same ghillie suit with a five-round bolt-action hunting rifle and standard scope. New rooms SHALL enable a ten-round backup pistol by default. The game SHALL NOT grant perks, armour tiers, explosives, alternative primaries or unlock advantages.
 
 #### Scenario: Fresh player versus returning player
 
 - **WHEN** a new player, a returning player and a bot spawn in a default room
 - **THEN** each holds the same rifle with five rounds loaded and identical weapon behaviour
-- **AND** none can equip a secondary weapon
+- **AND** each has the same loaded backup pistol
 
 ### Requirement: Responsive movement and aiming
 
@@ -64,10 +64,15 @@ A valid direct head or torso hit from the rifle SHALL be lethal. A single limb h
 
 ### Requirement: Optional pistol
 
-If the host enables the pistol, every participant SHALL have the same secondary weapon. Drawing it SHALL lower the rifle to the left in the left hand and bring up the pistol in the right, keeping both visible. Only the active weapon SHALL fire.
+Unless the host disables the pistol, Q or scrolling in either direction SHALL switch weapons subject to the shared switch cooldown. Drawing the pistol SHALL lower the rifle to the left in the left hand and bring up the pistol in the right, keeping both visible. Only the active weapon SHALL fire.
+
+#### Scenario: Rifle-only room
+
+- **WHEN** the host disables the pistol and a player scrolls or presses Q
+- **THEN** the rifle stays active
 
 #### Scenario: Switch weapons and back
 
 - **WHEN** a player with three loaded rifle rounds draws the enabled pistol
-- **THEN** the player sees both weapons and the loaded count changes to the pistol's ammunition
+- **THEN** the player sees both weapons and can inspect the pistol magazine
 - **AND** firing the pistol and returning to the rifle leaves three rifle rounds

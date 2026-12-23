@@ -1,8 +1,24 @@
 import * as T from './vendor/three.module.js';
 
-export const ground = (x, z) =>
-  1.65 * Math.sin(x * 0.108) * Math.cos(z * 0.079) + 0.65 * Math.sin(z * 0.15 + x * 0.05);
 export const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+// Keep prediction and terrain aligned with Arena.Ground and Arena.Inside.
+const hill = (x, z, h) => h * Math.max(0, 1 - x * x - z * z) ** 2;
+export function ground(x, z) {
+  const base = 1.65 * Math.sin(x * 0.108) * Math.cos(z * 0.079) + 0.65 * Math.sin(z * 0.15 + x * 0.05);
+  if (x < -36) return base * clamp((Math.max(Math.abs(x + 72), Math.abs(z)) - 19) / 10, 0, 1);
+  return (
+    base +
+    hill(x / 27, z / 33, 16) +
+    hill((x - 64) / 26, (z + 13) / 25, 19) +
+    hill((x - 85) / 21, (z - 13) / 24, 12) +
+    hill((x + 13) / 21, (z + 66) / 18, 7)
+  );
+}
+export const inside = (map, x, z, r = 0) =>
+  x >= map.left + r &&
+  x <= map.right - r &&
+  Math.abs(z) <= map.depth - r &&
+  (Math.abs(z) <= 50 - r || Math.abs(x) <= 36 - r);
 export const vec = (p) => new T.Vector3(p.x, p.y, p.z);
 const cube = new T.BoxGeometry(),
   ball = new T.IcosahedronGeometry(0.5, 1);
@@ -132,8 +148,11 @@ export function weapon() {
   const steel = 0x282c2a,
     wood = 0x74412a;
   const barrel = (x, y, z, r, l, color) => part(rifle, x, y, z, r, l, r, color, tube, Math.PI / 2);
+  const walnut = paint(wood);
+  walnut.map = surface(random(94));
+  walnut.map.repeat.set(0.45, 5);
   part(rifle, 0, -0.067, -0.49, 0.102, 0.125, 0.74, wood);
-  part(rifle, 0, -0.055, -0.12, 0.13, 0.18, 0.38, 0x59301e, ball, -0.25);
+  part(rifle, 0, -0.055, -0.12, 0.13, 0.18, 0.38, wood, ball, -0.25);
   barrel(0, 0, -0.58, 0.066, 0.73, steel);
   barrel(0, 0, -0.97, 0.041, 0.52, steel);
   for (const z of [-0.67, -0.42]) {
@@ -190,29 +209,104 @@ export function weapon() {
     }
     batch(g, cube, paint(0xffffff), fibres);
   };
-  arm(rifle, -1, -0.06, -0.112, -0.655);
-  const wound = part(rifle, -0.127, -0.145, -0.52, 0.071, 0.036, 0.1, 0x762d21, ball);
+  arm(rifle, -1, -0.091, -0.13, -0.685);
+  const wound = part(rifle, -0.154, -0.145, -0.52, 0.071, 0.036, 0.1, 0x762d21, ball);
   const grip = group(rifle);
   arm(grip, 1, 0.035, -0.13, -0.26);
-  part(pistol, 0, 0, -0.48, 0.074, 0.091, 0.27, steel);
-  part(pistol, 0, -0.102, -0.415, 0.068, 0.16, 0.09, 0x151916, cube, -0.24);
-  part(pistol, 0, 0.054, -0.58, 0.016, 0.021, 0.018, 0x141816);
-  arm(pistol, 1, 0, -0.108, -0.41);
-  root.update = (swap, ads, walk, bob, kick, reload, prone, wounded) => {
-    wound.visible = wounded;
+  const gunmetal = 0x494e50,
+    black = 0x14181a,
+    edge = 0x88887a;
+  barrel(0, 0, -0.285, 0.069, 0.122, gunmetal);
+  for (const z of [-0.233, -0.311, -0.339, -0.36]) barrel(0, 0, z, 0.071, 0.004, edge);
+  for (const side of [-1, 1]) {
+    part(rifle, side * 0.047, -0.016, -0.315, 0.011, 0.026, 0.235, steel);
+    for (let i = 0; i < 4; i++)
+      part(rifle, side * 0.048, 0.003, -0.25 - i * 0.035, 0.009, 0.006, 0.009, edge, tube);
+  }
+  const slide = group(pistol);
+  part(slide, 0, 0.012, -0.493, 0.079, 0.052, 0.287, gunmetal);
+  part(slide, 0, 0.04, -0.493, 0.061, 0.011, 0.283, steel);
+  part(slide, 0, 0.012, -0.347, 0.055, 0.042, 0.008, black);
+  part(slide, 0, 0.012, -0.342, 0.025, 0.005, 0.004, edge);
+  part(slide, 0, 0.044, -0.51, 0.047, 0.005, 0.067, 0x878575);
+  part(slide, 0, 0.055, -0.61, 0.011, 0.021, 0.017, black);
+  part(slide, 0, 0.059, -0.601, 0.007, 0.007, 0.002, 0xff7949);
+  for (const s of [-1, 1]) {
+    part(slide, 0.022 * s, 0.055, -0.379, 0.02, 0.021, 0.029, black);
+    part(slide, 0.02 * s, 0.057, -0.363, 0.007, 0.007, 0.003, 0xe3eac0);
+    for (let j = 0; j < 12; j++) {
+      const z = -0.366 - (j > 6 ? 0.131 : 0) - j * 0.01;
+      part(slide, 0.04 * s, 0.012, z, 0.004, 0.046, 0.005, black, cube, -0.22);
+    }
+  }
+  part(pistol, 0, -0.031, -0.492, 0.077, 0.033, 0.274, 0x4e5141);
+  part(pistol, 0, -0.119, -0.409, 0.078, 0.17, 0.096, steel, cube, -0.15);
+  part(pistol, 0, -0.203, -0.396, 0.088, 0.016, 0.107, black);
+  part(pistol, 0, -0.077, -0.522, 0.021, 0.071, 0.013, black, cube, -0.3);
+  part(pistol, 0, -0.105, -0.489, 0.021, 0.012, 0.094, black);
+  part(pistol, 0, -0.068, -0.48, 0.012, 0.052, 0.013, gunmetal, cube, 0.18);
+  part(pistol, -0.042, -0.03, -0.435, 0.01, 0.014, 0.068, black);
+  part(pistol, -0.043, -0.052, -0.444, 0.011, 0.016, 0.016, edge, tube, 0, 0, Math.PI / 2);
+  for (let j = 0; j < 5; j++) part(pistol, 0, -0.05, -0.559 - j * 0.014, 0.069, 0.01, 0.009, black);
+  arm(pistol, 1, 0.06, -0.141, -0.431);
+  for (let i = 0; i < 3; i++)
+    part(pistol, -0.018, -0.118 - i * 0.027, -0.451, 0.094, 0.039, 0.067, 0x444534, ball);
+
+  // Recess the brass cases in a window on the left side of each magazine.
+  function magazine(parent, x, y, z, count, pitch, length) {
+    const mag = group(parent, x, y, z);
+    part(mag, 0.018, 0, 0, 0.044, count * pitch + 0.02, length + 0.014, gunmetal);
+    part(mag, -0.005, 0, 0, 0.005, count * pitch, length, black);
+    for (const sign of [-1, 1]) {
+      part(mag, -0.009, (sign * (count * pitch + 0.013)) / 2, 0, 0.012, 0.009, length + 0.014, steel);
+      part(mag, -0.009, 0, (sign * (length + 0.006)) / 2, 0.015, count * pitch, 0.006, steel);
+    }
+    const cases = [];
+    for (let i = 0; i < count; i++) {
+      const round = group(mag, -0.011, (count / 2 - i - 0.5) * pitch, 0);
+      const diameter = pitch * 0.79;
+      part(round, 0, 0, 0, diameter, length * 0.83, diameter, 0xeac368, tube, Math.PI / 2);
+      part(
+        round,
+        0,
+        0,
+        -length * 0.44,
+        diameter * 0.72,
+        length * 0.17,
+        diameter * 0.72,
+        0xbd6a3a,
+        tube,
+        Math.PI / 2
+      );
+      part(round, 0, 0, length * 0.43, diameter * 1.05, 0.004, diameter * 1.05, 0xffd986, tube, Math.PI / 2);
+      cases.push(round);
+    }
+    return (remaining, drop) => {
+      mag.position.y = y - drop * 0.08;
+      cases.forEach((round, i) => (round.visible = i < remaining));
+    };
+  }
+  const rifleMag = magazine(rifle, -0.057, -0.08, -0.477, 5, 0.021, 0.127);
+  const pistolMag = magazine(pistol, -0.045, -0.124, -0.39, 10, 0.013, 0.077);
+  root.update = (swap, ads, walk, bob, kick, reload, prone, self) => {
+    wound.visible = self.wounded;
+    rifleMag(self.rifle, self.pistol ? 0 : reload);
+    pistolMag(self.sidearm, self.pistol ? reload : 0);
+    slide.position.z = (self.sidearm === 0 ? 1 : kick ** 4) * 0.044;
+    const shoulder = ads * (1 - swap);
     rifle.position.set(
-      0.185 * (1 - ads) - 0.49 * swap,
-      -0.205 + 0.1 * ads - 0.09 * swap - 0.12 * reload - 0.046 * prone,
-      -0.14
+      0.213 * (1 - shoulder) - 0.49 * swap,
+      -0.174 + 0.015 * shoulder - 0.09 * swap - 0.08 * reload - 0.02 * prone,
+      -0.185 + 0.19 * shoulder
     );
     rifle.rotation.set(
       0.13 * kick - 0.35 * swap - 0.49 * reload,
-      0.105 * (1 - ads) - 0.35 * swap,
-      0.12 * swap - 0.37 * reload
+      0.095 * (1 - shoulder) - 0.35 * swap,
+      0.12 * swap - 0.37 * reload - 0.08 * (1 - shoulder)
     );
     bolt.position.z = -0.35 + kick * 0.072;
-    pistol.position.set(0.155 * (1 - ads), -0.63 + swap * 0.47 + ads * 0.105 - 0.1 * reload, 0);
-    pistol.rotation.set(0.16 * kick, 0.17 * (1 - ads), -0.18 * reload);
+    pistol.position.set(0.21 * (1 - ads), -0.6 + swap * 0.49 + ads * 0.05 - 0.06 * reload, -0.185);
+    pistol.rotation.set(0.16 * kick, 0.1 * (1 - ads), -0.25 * reload - 0.1 * (1 - ads));
     pistol.visible = swap > 0.01;
     grip.visible = swap < 0.25;
     root.position.set(walk * 0.009, bob * 0.011, kick * 0.04);
@@ -272,6 +366,23 @@ function sky(scene) {
   return sky;
 }
 
+// Chip the edges of a subdivided block, keeping broad faces against the collision volume.
+function outcrop() {
+  const stone = new T.BoxGeometry(1, 1, 1, 4, 6, 4).toNonIndexed();
+  const p = stone.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const noise = Math.sin(x * 37 + y * 51 + z * 23);
+    const edge = (Math.abs(x) + Math.abs(z)) ** 6;
+    const bevel = 1 - 0.12 * edge - 0.042 * noise;
+    p.setXYZ(i, x * bevel, y - 0.016 * noise - 0.023 * edge, z * bevel);
+  }
+  stone.computeVertexNormals();
+  return stone;
+}
+
 export function world(map) {
   const scene = new T.Scene(),
     rand = random(1996),
@@ -287,7 +398,8 @@ export function world(map) {
   const grit = surface(rand);
   const concrete = new T.MeshLambertMaterial({ map: grit });
   const span = map.right - map.left + 20;
-  const geo = new T.PlaneGeometry(span, 124, span, 124);
+  const length = 2 * map.depth + 24;
+  const geo = new T.PlaneGeometry(span, length, span, length);
   geo.rotateX(-Math.PI / 2);
   geo.translate((map.right + map.left) / 2, 0, 0);
   const pos = geo.attributes.position,
@@ -297,19 +409,24 @@ export function world(map) {
       z = pos.getZ(i);
     pos.setY(i, ground(x, z));
     const trail = Math.abs(Math.sin(0.16 * x + Math.sin(z * 0.12) * 0.5)) < 0.25;
-    const tone = new T.Color(trail ? 0x928062 : 0x666442).multiplyScalar(0.73 + rand() * 0.36);
+    const yard = Math.abs(x + 72) < 19 && Math.abs(z) < 21;
+    const rock = x > 36 || z < -50 || ground(x, z) > 10;
+    const tone = new T.Color(
+      yard ? 0x777977 : rock ? (trail ? 0xb39b7c : 0x77726b) : trail ? 0x928062 : 0x666442
+    ).multiplyScalar(0.73 + rand() * 0.36);
     colors.push(tone.r, tone.g, tone.b);
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const gravel = grit.clone();
-  gravel.repeat.set(span / 9, 13);
+  gravel.repeat.set(span / 9, length / 9);
   const terrain = new T.Mesh(geo, new T.MeshLambertMaterial({ map: gravel, vertexColors: true }));
   part(scene, 0, -3, 0, 410, 1, 350, 0x514c36).castShadow = false;
   terrain.receiveShadow = true;
   scene.add(terrain);
 
   const boxes = [],
+    rocks = [],
     trees = [],
     trunks = [],
     poles = [],
@@ -320,8 +437,38 @@ export function world(map) {
       y = (top + bottom) / 2,
       crate = kind === 'crate',
       freight = kind === 'container';
+    if (kind === 'rock') {
+      rocks.push([x, y, z, w, h, d, rand() < 0.5 ? 0x77726d : 0x696862, 0, rand() < 0.5 ? Math.PI : 0]);
+      continue;
+    }
+    if (kind === 'roof') {
+      boxes.push([x, y, z, w, h, d, 0x494f50]);
+      for (let i = -18; i <= 18; i += 6) {
+        boxes.push([x, bottom - 0.3, z + i, w, 0.6, 0.24, 0x633425]);
+        for (const dx of [-9, 9]) boxes.push([x + dx, bottom - 0.65, z + i, 3, 0.09, 0.24, 0xffeac1]);
+      }
+      continue;
+    }
+    if (kind === 'factory') {
+      boxes.push([x, y, z, w, h, d, 0xab9381]);
+      for (const side of [-1, 1]) {
+        boxes.push([x + side * (w / 2 - 0.14), y, z, 0.29, h, d + 0.08, 0x4a4440]);
+        boxes.push([x, top - 2, z + (side * d) / 2, w, 0.58, 0.09, 0x853c27]);
+      }
+      for (let k = 1; k < 6; k++) boxes.push([x, k, z, w + 0.02, 0.03, d + 0.02, 0x514843]);
+      continue;
+    }
     const color = freight ? (x > 0 ? 0x984f32 : 0x52696a) : crate ? 0x7e693d : 0x939083;
     boxes.push([x, y, z, w, h, d, color]);
+    if (kind === 'bunker') {
+      for (let i = 1; i < 6; i++) {
+        boxes.push([x, top - i * 0.93, z, w + 0.02, 0.035, d + 0.02, 0x49493f]);
+        for (const side of [-1, 1])
+          boxes.push([x + side * w * 0.34, top - i * 0.93 + 0.22, z, 0.09, 0.09, d + 0.04, 0x3a3934]);
+      }
+    }
+    if (crate)
+      for (let i = 1; i < 6; i++) boxes.push([x, top - i * 0.31, z, w + 0.02, 0.025, d + 0.02, 0x332e25]);
     if (freight) {
       for (let k = -Math.max(w, d) / 2 + 0.2; k < Math.max(w, d) / 2; k += 0.39)
         boxes.push([
@@ -334,34 +481,54 @@ export function world(map) {
           color
         ]);
     }
+    boxes.push([x, top - 0.17, z, w + 0.08, 0.14, d + 0.08, crate ? 0x473f2f : 0x676758]);
     for (const side of [-1, 1]) {
-      boxes.push([x, top - 0.17, z, w + 0.08, 0.14, d + 0.08, crate ? 0x473f2f : 0x676758]);
       if (crate || freight) boxes.push([x + side * (w / 2 - 0.24), y, z, 0.16, h, d + 0.1, 0x433d30]);
       else {
         boxes.push([x + side * (w / 2 - 0.32), top - 0.66, z, 0.21, 0.73, d + 0.04, 0xcf8734]);
         boxes.push([x, top - 0.84, z + side * (d / 2 + 0.02), w, 0.043, 0.04, 0x484843]);
       }
     }
-    if (!crate && rand() < 0.42) {
+    if (!crate && kind !== 'bunker' && rand() < 0.42) {
       poles.push([x, top + 0.72, z, 0.057, 1.8, 0.057, 0x3a372e]);
       flags.push([x, top + 1.41, z]);
     }
   }
   // Fenced perimeter, broken industrial skyline and multiple layers of ridges.
+  function fence(x, z, dx, dz) {
+    const n = Math.hypot(dx, dz) / 4;
+    for (let i = 0; i < n; i++) {
+      const a = x + (dx * i) / n,
+        b = z + (dz * i) / n;
+      const y = ground(a, b),
+        rise = ground(a + dx / n, b + dz / n) - y;
+      boxes.push([a, y + 0.9, b, 0.14, 3.5, 0.14, 0x544e42]);
+      for (const offset of [0.55, 1.5, 2.35])
+        boxes.push([
+          a + dx / n / 2,
+          y + rise / 2 + offset,
+          b + dz / n / 2,
+          dx ? 4 : 0.045,
+          0.045,
+          dz ? 4 : 0.045,
+          0x38342e,
+          dz ? -Math.atan(rise / 4) : 0,
+          0,
+          dx ? Math.atan(rise / 4) : 0
+        ]);
+    }
+  }
   for (const side of [-1, 1]) {
-    for (let x = map.left; x <= map.right; x += 4)
-      boxes.push([x, ground(x, side * 50), side * 50, 0.155, 5, 0.15, 0x554c37]);
-    for (let z = -50; z <= 50; z += 4) {
-      const x = side < 0 ? map.left : map.right;
-      boxes.push([x, ground(x, z), z, 0.15, 5, 0.155, 0x554c37]);
-    }
-    for (const y of [0, 1, 2]) {
-      boxes.push([(map.left + map.right) / 2, y, side * 50, map.right - map.left, 0.045, 0.045, 0x423e32]);
-      boxes.push([side < 0 ? map.left : map.right, y, 0, 0.045, 0.045, 100, 0x423e32]);
-    }
+    fence(side < 0 ? map.left : map.right, -50, 0, 100);
+    if (map.depth > 50) {
+      fence(map.left, side * 50, 72, 0);
+      fence(36, side * 50, 72, 0);
+      fence(-36, side * map.depth, 72, 0);
+      for (const x of [-36, 36]) fence(x, side < 0 ? -map.depth : 50, 0, map.depth - 50);
+    } else fence(map.left, side * 50, map.right - map.left, 0);
     for (let i = 0; i < 17; i++) {
       const x = rand() * 238 - 119,
-        z = side * (64 + rand() * 20),
+        z = side * (map.depth + 14 + rand() * 20),
         h = 5 + rand() * 11;
       boxes.push([x, h / 2 - 3, z, 13, h, 9, 0x635f54]);
       for (let j = 0; j < 5; j++)
@@ -371,14 +538,14 @@ export function world(map) {
   }
   for (let i = 0; i < 950; i++) {
     const x = rand() * 310 - 155,
-      z = rand() * 182 - 91;
-    if (x > map.left - 2 && x < map.right + 2 && Math.abs(z) < 53) continue;
-    const y = ground(x, z),
+      z = (rand() * 2 - 1) * (map.depth + 41);
+    if (inside(map, x, z, -3)) continue;
+    const y = x < map.left - 10 || x > map.right + 10 || Math.abs(z) > map.depth + 12 ? -2.5 : ground(x, z),
       h = 3 + rand() * 14;
     trunks.push([x, y + h * 0.26, z, 0.28, h * 0.68, 0.28, 0x352e22]);
-    for (let k = 0; k < 3; k++) {
-      const r = h * (0.34 - 0.064 * k);
-      trees.push([x, y + h * (0.47 + 0.16 * k), z, r, h * 0.6, r, k === 2 ? 0x414c35 : 0x222f25]);
+    for (let k = 0; k < 5; k++) {
+      const r = h * (0.34 - 0.05 * k);
+      trees.push([x, y + h * (0.34 + 0.13 * k), z, r, h * 0.36, r, k > 2 ? 0x414c35 : 0x222f25, 0, i + k]);
     }
   }
   for (let layer = 0; layer < 3; layer++) {
@@ -401,9 +568,29 @@ export function world(map) {
     );
   }
   batch(scene, cube, concrete, boxes).castShadow = true;
+  if (rocks.length) batch(scene, outcrop(), concrete, rocks).castShadow = true;
   batch(scene, tube, concrete, poles);
   clusters(scene, cone, concrete, trees);
   clusters(scene, cube, concrete, trunks);
+  const rubble = [];
+  for (let i = 0; i < (map.right - map.left) * 10; i++) {
+    const x = map.left + rand() * (map.right - map.left),
+      z = (rand() * 2 - 1) * map.depth;
+    if (!inside(map, x, z) || (Math.abs(x + 72) < 18 && Math.abs(z) < 21)) continue;
+    const size = 0.07 + rand() ** 3 * (x > 36 ? 0.56 : 0.23);
+    rubble.push([
+      x,
+      ground(x, z),
+      z,
+      size * 1.4,
+      size * 0.58,
+      size,
+      rand() > 0.5 ? 0x66655c : 0x897d69,
+      rand() * 0.5,
+      rand() * 6
+    ]);
+  }
+  clusters(scene, new T.IcosahedronGeometry(0.5, 0), concrete, rubble);
   const fabric = batch(
     scene,
     cube,
@@ -411,9 +598,10 @@ export function world(map) {
     flags.map(([x, y, z]) => [x, y, z, 1, 0.19, 0.04, 0xffffff])
   );
   const blades = [];
-  for (let i = 0; i < (map.right - map.left) * 72; i++) {
+  for (let i = 0; i < ((map.right - map.left) * 72 * map.depth) / 50; i++) {
     const x = map.left + rand() * (map.right - map.left),
-      z = rand() * 100 - 50;
+      z = (rand() * 2 - 1) * map.depth;
+    if (!inside(map, x, z) || (Math.abs(x + 72) < 18 && Math.abs(z) < 21)) continue;
     const tall = Math.sin(x * 0.61 + Math.cos(z * 0.26)) + Math.sin(z * 0.47) > 0.92;
     for (let k = 0; k < (tall ? 13 : 3); k++) {
       const bx = x + rand() - 0.5,

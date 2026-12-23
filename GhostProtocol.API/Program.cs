@@ -17,6 +17,7 @@ app.UseStaticFiles();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
 app.MapGet("/healthz", () => Results.Ok());
 app.MapGet("/arenas", () => Arena.All);
+app.MapGet("/callsigns", () => Game.Callsigns);
 app.MapGet("/ws", async (HttpContext context, Game game) =>
 {
     var request = context.Request;
@@ -101,6 +102,9 @@ sealed class Connection(Game game, WebSocket socket)
 
 sealed class Game : BackgroundService
 {
+    public static readonly string[] Callsigns = ["Viper", "Raptor", "Reaper", "Falcon", "Nomad", "Wolf",
+        "Talon", "Mako", "Raven", "Saber", "Havoc", "Cobra", "Lancer", "Outlaw", "Specter", "Razor",
+        "Hammer", "Atlas", "Jackal", "Bandit", "Viking", "Ranger", "Kodiak", "Striker"];
     readonly Dictionary<string, Room> rooms = [];
     readonly Lock gate = new();
     static string Clean(string? input, int length) =>
@@ -203,8 +207,10 @@ sealed class Game : BackgroundService
                     target.Team = 1 - target.Team;
                     break;
                 case "bot" when cmd.Difficulty is >= 1 and <= 3 && room.Players.Count < 12:
-                    var number = Enumerable.Range(1, 12).First(i => !room.Players.Any(p => p.Difficulty > 0 && p.Name == $"Echo {i:00}"));
-                    room.Players.Add(new($"Echo {number:00}", cmd.Difficulty) { Team = SmallerSide(room), Ready = true });
+                    var available = Callsigns.Where(word => !room.Players.Any(p =>
+                        p.Name.Split(' ')[0].Equals(word, StringComparison.OrdinalIgnoreCase))).ToArray();
+                    var call = $"{available[Random.Shared.Next(available.Length)]} {Random.Shared.Next(1, 7)}-{Random.Shared.Next(1, 10)}";
+                    room.Players.Add(new(call, cmd.Difficulty) { Team = SmallerSide(room), Ready = true });
                     break;
                 case "remove" when target is { Difficulty: > 0 }:
                     room.Players.Remove(target);

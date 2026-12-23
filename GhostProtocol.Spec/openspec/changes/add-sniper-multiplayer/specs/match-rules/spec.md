@@ -6,6 +6,20 @@ Keep both multiplayer modes fast and fair by giving every participant the same a
 
 ## ADDED Requirements
 
+### Requirement: Immediate control
+
+The game SHALL activate the match for all members at round start without a separate confirmation. Escape SHALL toggle the local match menu without pausing the server.
+
+#### Scenario: Guest did not click Start
+
+- **WHEN** the host starts a match
+- **THEN** the guest can move immediately without clicking an entry button, even if the browser defers mouse capture
+
+#### Scenario: Resume from the menu
+
+- **WHEN** a player opens the match menu with Escape and presses Escape again
+- **THEN** the menu closes and control returns without rejoining or retaining held inputs
+
 ### Requirement: Authoritative game state
 
 The server SHALL own movement validation, life state, weapon state, shot outcomes, damage, scoring, bots and round timing. Clients SHALL receive only the state needed to present and play their match.

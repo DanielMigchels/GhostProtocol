@@ -20,6 +20,30 @@ The game SHALL open on a live 3D pan across the playable map with Create session
 - **WHEN** no public sessions are available
 - **THEN** the browser shows an empty list with an option to create a session
 
+### Requirement: Operator identity
+
+The menu SHALL present an editable, persistent callsign and a shuffle button alongside distinct Create and Join actions. Players and bots SHALL use the same military-style generator vocabulary.
+
+#### Scenario: Roll another callsign
+
+- **WHEN** a new player opens the menu and uses shuffle
+- **THEN** the generated word changes and the new callsign (for example, Raven 2-4) can be edited or used immediately
+- **AND** the selected callsign survives a reload
+
+#### Scenario: Fill a session
+
+- **WHEN** a host adds several bots
+- **THEN** each receives a radio word not already on the roster plus a numeric suffix
+
+### Requirement: Lobby mode selection
+
+The lobby SHALL display both modes as vertically stacked buttons, with one highlighted and marked as pressed. Only the host SHALL be able to change the selection.
+
+#### Scenario: Change the mode
+
+- **WHEN** the host selects Free for All
+- **THEN** every client sees Free for All highlighted instead of Team Deathmatch and guests cannot edit the mode
+
 ### Requirement: Password-protected admission
 
 The host SHALL be able to protect a session with a password. The server SHALL admit players to a protected lobby only after validating their supplied password, without exposing the password in room data.

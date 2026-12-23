@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import { world, ground, soldier, weapon, vec, clamp } from './world.js';
+import { world, ground, inside, soldier, weapon, vec, clamp } from './world.js';
 
 const $ = (id) => document.getElementById(id);
 const zero = new T.Vector3();
@@ -54,16 +54,21 @@ export class View {
         uniforms: {
           outer: { value: this.periphery.texture },
           inner: { value: this.lens.texture },
-          size: { value: new T.Vector2() }
+          size: { value: new T.Vector2() },
+          lensOnly: { value: false }
         },
+        depthTest: false,
+        depthWrite: false,
         vertexShader: `varying vec2 coord;
         void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
         fragmentShader: `varying vec2 coord;
         uniform vec2 size;
+        uniform bool lensOnly;
         uniform sampler2D outer,inner;
         void main(){
-          vec2 p=(coord-.5)*size/(.8*min(size.x,size.y));
-          if(length(p)<.5) gl_FragColor=texture2D(inner,p+.5);
+          vec2 p=(coord-.5)*size/(.72*min(size.x,size.y));
+          if(lensOnly != (length(p)<.5)) discard;
+          if(lensOnly) gl_FragColor=texture2D(inner,p+.5);
           else {
             vec3 color=vec3(0.);
             for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++)
@@ -136,10 +141,10 @@ export class View {
     const p = this.position,
       m = this.map;
     const clear = (x, z) =>
-      x >= m.left + 0.36 &&
-      x <= m.right - 0.36 &&
-      Math.abs(z) <= 49.64 &&
-      !m.blocks.some((b) => Math.abs(b.x - x) < b.w / 2 + 0.36 && Math.abs(b.z - z) < b.d / 2 + 0.36);
+      inside(m, x, z, 0.36) &&
+      !m.blocks.some(
+        (b) => b.kind !== 'roof' && Math.abs(b.x - x) < b.w / 2 + 0.36 && Math.abs(b.z - z) < b.d / 2 + 0.36
+      );
     const fraction = 1 - Math.exp(-dt * 12);
     const x = p.x + (s * forward + c * right) * scale + this.correction.x * fraction;
     const z = p.z + (-c * forward + s * right) * scale + this.correction.z * fraction;
@@ -155,18 +160,18 @@ export class View {
     const cam = this.camera,
       center = (this.map.left + this.map.right) * 0.5;
     const shift = $('reduced').checked ? 0 : Math.sin(time * 0.11);
-    const x = center + 5 + shift * 0.45,
-      z = 29;
-    const y = ground(center + 6, z - 1.5);
+    const x = center - 4 + shift * 0.45,
+      z = 5;
+    const y = ground(center - 3, z - 2);
     cam.position.set(x, y + 1.55, z);
-    cam.rotation.set(0.025, -0.035 * shift, 0);
+    cam.rotation.set(-0.11, -0.035 * shift, 0);
     cam.aspect = innerWidth / innerHeight;
     cam.fov = 49;
     cam.updateProjectionMatrix();
     for (let i = 0; i < count; i++) {
       const model = this.figure(i);
-      const dz = 1.95 + Math.floor(i / 2) * 1.05 + (i % 2) * 0.8;
-      model.position.set(x + (i % 2 ? 0.15 : 0.26) * cam.aspect * dz, y, z - dz);
+      const dz = 2.2 + Math.floor(i / 2) * 1.05 + (i % 2) * 0.8;
+      model.position.set(x + (i % 2 ? 0.25 : 0.32) * cam.aspect * dz, y, z - dz);
       model.pose(
         { eyeHeight: 1.65, pitch: 0.065, yaw: count === 1 ? -0.74 : 2.54, speed: 0, pistol: false },
         time,
@@ -241,23 +246,29 @@ export class View {
       r.render(this.scene, cam);
       r.setRenderTarget(null);
       r.clear();
+      this.composite.material.uniforms.lensOnly.value = false;
       r.render(this.composite, this.flat);
       if (rules.aid && input.aid) this.aimPoint(state);
     } else {
       r.clear();
       r.render(this.scene, cam);
-      r.clearDepth();
-      this.gun.update(
-        this.swap,
-        this.ads,
-        walk,
-        bob,
-        this.kick * motion,
-        Math.min(1, self.reload * 4),
-        input.stance === 2 ? 1 : 0,
-        self.wounded
-      );
-      r.render(this.arms, this.handCamera);
+    }
+    r.clearDepth();
+    this.gun.update(
+      this.swap,
+      this.ads,
+      walk,
+      bob,
+      this.kick * motion,
+      Math.min(1, self.reload * 4),
+      input.stance === 2 ? 1 : 0,
+      self
+    );
+    r.render(this.arms, this.handCamera);
+    if (scoped) {
+      // Mask only the glass, leaving the receiver and bolt below the optic.
+      this.composite.material.uniforms.lensOnly.value = true;
+      r.render(this.composite, this.flat);
     }
   }
 
@@ -272,11 +283,11 @@ export class View {
       sample.copy(origin).addScaledVector(d, distance);
       const { x, y, z } = sample;
       if (
-        x < this.map.left ||
-        x > this.map.right ||
-        Math.abs(z) > 50 ||
+        !inside(this.map, x, z) ||
         y <= ground(x, z) ||
-        this.map.blocks.some((b) => y <= b.top && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)
+        this.map.blocks.some(
+          (b) => y >= b.bottom && y <= b.top && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2
+        )
       )
         break;
     }

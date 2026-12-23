@@ -110,7 +110,7 @@ foreach (var (name, map) in Arena.All)
         Check(!map.Sight(s + Vector3.UnitY * 1.65f, Arena.Feet(s.X, 0) + Vector3.UnitY * 1.65f), $"{name}: unprotected spawn");
         var stopped = s;
         for (int n = 0; n < 90; n++) stopped = map.Move(stopped, 0, -Math.Sign(s.Z) * .2f);
-        Check(Math.Abs(stopped.Z) > 41, $"{name}: movement crossed concrete");
+        Check(Math.Abs(stopped.Z) > Math.Abs(s.Z) - 4, $"{name}: movement crossed concrete");
         Check(map.Route(s, Arena.Feet(s.X, 0)).Count > 0, $"{name}: missing route");
     }
     room.Rules = new(Layout: name);
@@ -124,7 +124,35 @@ foreach (var (name, map) in Arena.All)
     duelists.Start();
     Check(duelists.Players.All(p => p.Alive && !duelists.Players.Any(o => duelists.Visible(p, o))),
         $"{name}: full lobby cannot spawn safely");
+    duelists.Rules = new(Layout: name);
+    for (int i = 0; i < duelists.Players.Count; i++) duelists.Players[i].Team = i % 2;
+    duelists.Start();
+    Check(duelists.Players.All(p => p.Alive && (p.Position.Z > 0) == (p.Team == 0) &&
+        !duelists.Players.Any(o => duelists.Enemy(p, o) && duelists.Visible(p, o))), $"{name}: exposed team start");
+    foreach (var spawn in map.Spawns)
+    {
+        var runner = duelists.Players.First(p => Math.Sign(p.Position.Z) == Math.Sign(spawn.Z));
+        runner.Position = spawn;
+        runner.Forward = 1;
+        runner.Sprint = true;
+        for (int i = 0; i < 30; i++) runner.Move(map, 1f / 30);
+        Check(Math.Abs(runner.Position.Z) < Math.Abs(spawn.Z) - 6, $"{name}: forward exit blocked at {spawn}");
+    }
 }
+var west = Arena.All["west"];
+Check(west.Clear(-72, 0) && !west.Clear(-82, 19), "West hall interior or walls invalid");
+Check(west.Sight(new(-72, 1, -23), new(-72, 1, 23)), "Open doors should not block shots");
+Check(!west.Sight(new(-72, 1, 0), new(-72, 10, 0)), "West hall roof must stop shots");
+var middle = Arena.All["middle"];
+var climber = Arena.Feet(0, 34);
+for (int i = 0; i < 170; i++) climber = middle.Move(climber, 0, -.2f);
+Check(climber.Y > 15 && Arena.Ground(64, -13) > 15, "Summits must be climbable terrain");
+Check(!middle.Sight(new(0, 4, -33), new(0, 4, 33)), "Shots should not cross the hill");
+var large = Arena.All["large"];
+Check(large.Clear(0, 80) && large.Clear(0, -80) && !large.Clear(60, 80) &&
+      !Arena.All["middle"].Clear(0, 80), "Incorrect north/south boundary");
+Check(large.Route(Arena.Feet(0, 80), Arena.Feet(0, -80)).Count > 75, "North/south route missing");
+Check(!large.Sight(new(0, 30, 80), new(90, 30, 40)), "Shots should not cross excluded corners");
 var bots = new Room("Bots", new Player("A", 3), "", new Random(29));
 bots.Players.Add(new("B", 3) { Team = 1 });
 for (int test = 0; test < 3; test++)

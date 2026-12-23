@@ -1,6 +1,6 @@
 using System.Numerics;
 
-record Rules(string Mode = "tdm", string Layout = "middle", bool Pistol = false, bool Aid = true);
+record Rules(string Mode = "tdm", string Layout = "middle", bool Pistol = true, bool Aid = true);
 record Shot(Player Owner, int Life, Vector3 Origin, Vector3 Velocity, Vector3 Acceleration, bool Pistol)
 {
     public float Age;
@@ -117,7 +117,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
     }
 
     public bool Enemy(Player a, Player b) => a != b && (!Teams || a.Team != b.Team);
-    public float Visibility(Player p) => 245 - Fog * (163 - 9 * p.Eye.Y);
+    public float Visibility(Player p) => 245 - Fog * Math.Clamp(163 - 9 * p.Eye.Y, 60, 190);
     public bool Visible(Player viewer, Player target)
     {
         if (!viewer.Alive || !target.Alive || viewer == target) return false;
@@ -129,11 +129,15 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
     public void Spawn(Player p)
     {
         var alive = Players.Where(o => o.Alive && o != p).ToArray();
+        var enemies = alive.Where(o => Enemy(p, o)).ToArray();
         var options = Map.Spawns.Where(s =>
-            alive.All(o => Vector3.DistanceSquared(o.Position, s) > 6 &&
-                (!Enemy(p, o) || !Map.Sight(o.Eye, s + Vector3.UnitY * 1.65f))))
+            alive.All(o => Vector3.DistanceSquared(o.Position, s) > 6) &&
+            enemies.All(o => Vector3.DistanceSquared(o.Position, s) >= 100 &&
+                !Map.Sight(o.Eye, s + Vector3.UnitY * 1.65f) && !Map.Sight(o.Eye, s + Vector3.UnitY * 1.65f * .58f)))
             .OrderByDescending(s => Teams && (s.Z > 0) == (p.Team == 0))
-            .ThenBy(s => Math.Abs(s.X - (Map.Left + Map.Right) / 2) + random.Next(30)).ToArray();
+            .ThenByDescending(s => enemies.All(o => Vector3.DistanceSquared(o.Position, s) > 625))
+            .ThenByDescending(s => p.Life == 0 || Vector3.DistanceSquared(p.Position, s) > 400)
+            .ThenBy(s => Math.Abs(s.X - (Map.Left + Map.Right) / 2) + random.Next(50)).ToArray();
         if (options.Length == 0)
         {
             p.Respawn = Time + .25;
@@ -142,7 +146,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
         p.Life++;
         p.Position = options[0];
         // The front wall shields the spawn; face the open end of the enclosure.
-        p.Yaw = (p.Position.Z > 0 ? 0 : MathF.PI) + 1.1f;
+        p.Yaw = (p.Position.Z > 0 ? 0 : MathF.PI) + .69f;
         p.Pitch = 0;
         p.EyeHeight = 1.65f;
         p.Health = 100;
@@ -365,8 +369,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
             p.Aiming = false;
             if (p.Route.Count == 0 || Time > p.RouteUntil || p.Heard != null)
             {
-                int center = (Map.Left + Map.Right) / 2;
-                var goal = p.Heard ?? Arena.Feet(center + random.Next(-18, 19), random.Next(-25, 26));
+                var goal = p.Heard ?? Map.Patrol(random);
                 p.Route = Map.Route(p.Position, goal);
                 p.RouteUntil = Time + 6;
                 p.Heard = null;
@@ -414,6 +417,8 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
                     wounded = p.Health < 100,
                     p.Pistol,
                     p.Ammo,
+                    p.Rifle,
+                    p.Sidearm,
                     sway = p.Sway(Time),
                     reload = Math.Max(0, p.Reload - Time),
                     cooldown = Math.Max(0, p.NextShot - Time)

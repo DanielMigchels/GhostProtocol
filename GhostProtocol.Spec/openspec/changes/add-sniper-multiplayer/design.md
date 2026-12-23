@@ -42,6 +42,20 @@ Render magnification inside the lens while retaining an unmagnified, softly blur
 
 Use a shared weather timeline and a consistent flight model for server shots and the optional correction point. The aid samples a distance, not a target identity. Keep the short route playable with direct aim; tune visible drop and drift against the longest open route.
 
+Draw the blurred surroundings, the first-person weapon, then the magnified disc, in that order. Match the reticle housing to the disc at 72% of the shorter viewport dimension. The bolt and receiver remain below it. Drive the five and ten brass case models from private server inventory, not clicks or cooldown timers. Keep the sight, slide, grip and cutaway magazine on the pistol model.
+
+### Enter play on the server start message
+
+Use a night-blue and signal-yellow operator screen over the live world, with a callsign shuffle, paired session actions and stacked mode choices. Share the radio word list with the server; bots choose unused words. Keep lobby rules authoritative. Enable the pistol for new rooms, not as a saved host preference.
+
+Activate local controls for all players on start. Mouse capture is separate: a browser can reject pointer lock on a remote start or after Escape. Keep the game live and retry capture on mouse input. Escape or capture loss releases held controls; Escape from the menu resumes. Rate-limit wheel bursts and send the same switch intent as Q.
+
+### Make the terrain playable
+
+Use one horizontal strip with a 72 m wide extension at each end of the north-south axis on Large. Match the preview, perimeter, movement, bot grid and traces to that outline. Mirror the server height field in the terrain mesh and prediction. The western hall has four open approaches; its roof blocks projectiles above the walkable floor. The central summit and eastern saddle are terrain, not decorative meshes.
+
+Check both eye and torso visibility at candidate spawns. Reject occupied points and enemies within 10 m. Prefer the team side, distance from opponents and a different location after death. Align forward movement with the gap between barriers.
+
 ### Package one game
 
 Build the SPA into the C# host and include the assets and licence notices in the container. Publish the game image from the repository workflow and deploy that image to the `ghostprotocol` namespace. Start with one match authority per room; distributing live matches across replicas is outside this change.

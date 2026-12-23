@@ -1,12 +1,14 @@
 # Ghost Protocol
 
-Browser-based, first-person multiplayer for 2-12 participants per room. Everyone starts with a scoped bolt-action rifle. The host can enable a backup pistol and disable the scope's wind and drop correction. Team Deathmatch lasts up to ten minutes; Free for All ends at 20 kills.
+Browser-based, first-person multiplayer for 2-12 participants per room. Everyone starts with a scoped bolt-action rifle and backup pistol. The host can disable the pistol and the scope's wind and drop correction independently. Team Deathmatch lasts up to ten minutes; Free for All ends at 20 kills.
 
 ## Play
 
-Use a desktop browser with WebGL 2, hardware acceleration, keyboard and mouse. Enter a callsign, choose **Create session** and open the lobby. For solo play select **Add bot**. Friends can use **Join session** on the same site before the round starts. Protected rooms still appear in the list but require a password.
+Use a desktop browser with WebGL 2, hardware acceleration, keyboard and mouse. Shuffle or edit your callsign, choose **Create session** and open the lobby. For solo play select **Add bot**. Friends can use **Join session** on the same site before the round starts. Protected rooms still appear in the list but require a password.
 
-The host chooses the layout and mode. In Team Deathmatch click a player's team button to move them. Ready status is informational. Choose **Start match**, then each player clicks **Enter match** to capture the mouse. Escape releases it without pausing the match.
+The host selects a mode and layout. Try the western factory, central sniper hill or eastern ridge individually, combine two adjacent sectors, or choose Large for all five sectors including the northern rocks and southern freight yard. In Team Deathmatch click a player's team button to move them. Ready status is informational.
+
+**Start match** puts everyone straight into play. If the browser defers mouse capture, the next aim or fire press retries it. Escape opens the menu without pausing the match; press it again to resume.
 
 | Input | Action |
 | --- | --- |
@@ -15,10 +17,11 @@ The host chooses the layout and mode. In Team Deathmatch click a player's team b
 | C / Z | Toggle crouch / prone |
 | Right mouse / left mouse | Hold to aim / fire |
 | F | Hold for the red correction point while scoped, if enabled |
-| R / Q | Reload / swap weapon if enabled |
+| R | Reload |
+| Q or mouse wheel | Switch weapons if enabled |
 | Tab | Hold for standings |
 
-The on-screen number is the active weapon's loaded ammunition. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
+Lower the sights to check the brass rounds in each magazine window. There is no HUD ammo counter. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
 
 ## Publish and deploy
 

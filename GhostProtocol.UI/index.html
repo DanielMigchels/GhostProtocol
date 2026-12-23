@@ -12,24 +12,37 @@
     <div id="hud" hidden>
       <div id="scope" hidden><i id="point" hidden></i></div>
       <div id="friendly" hidden></div>
-      <div id="ammo"></div>
       <div id="caption"></div>
       <div id="black" hidden></div>
     </div>
     <main id="menu">
       <header>
-        <span class="brand"><img src="mark.svg" width="38" alt="" /> GP <b>//</b> MULTIPLAYER</span>
+        <span class="brand"><img src="mark.svg" width="46" alt="" /> Ghost division <b> / </b> 01</span>
         <span id="status">CONNECTING</span>
       </header>
       <section id="home" class="panel">
-        <div class="eyebrow">01 &nbsp; / &nbsp; ONLINE PLAY</div>
-        <h1>GHOST<br /><span>PROTOCOL</span></h1>
-        <p class="tag">One rifle. Every shot counts.</p>
-        <label class="field"
-          >CALLSIGN<input id="name" maxlength="18" autocomplete="off" spellcheck="false"
-        /></label>
-        <button class="primary wide" id="create">Create session <span>+</span></button>
-        <button class="wide" id="join">Join session <span>&#8594;</span></button>
+        <div class="eyebrow">Sniper multiplayer</div>
+        <h1>GHOST<span>PROTOCOL</span></h1>
+        <div class="identity">
+          <label for="name">Operator callsign</label>
+          <input id="name" maxlength="18" autocomplete="off" spellcheck="false" />
+          <button id="shuffle" aria-label="Generate callsign" title="Generate callsign">
+            <svg
+              width="25"
+              height="25"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M2 6h3c6 0 7 12 13 12h4m-4-4 4 4-4 4M2 18h3q2 0 4-3m5-6q2-3 4-3h4m-4-4 4 4-4 4" />
+            </svg>
+          </button>
+        </div>
+        <div class="play">
+          <button class="primary" id="create">Create session <span>+</span></button>
+          <button id="join">Join session <span>&#8599;</span></button>
+        </div>
       </section>
       <section class="panel" id="createRoom" hidden>
         <div class="eyebrow">HOST MATCH</div>
@@ -76,16 +89,16 @@
         <h2 id="roomTitle"></h2>
         <div class="columns">
           <div>
-            <label class="field"
-              >GAME MODE<select id="mode">
-                <option value="tdm">Team Deathmatch</option>
-                <option value="ffa">Free for All</option>
-              </select></label
-            >
+            <div id="mode" role="group" aria-label="Game mode">
+              <button value="tdm" aria-pressed="true">Team Deathmatch <small>50 tickets</small></button>
+              <button value="ffa" aria-pressed="false">Free for All <small>20 kills</small></button>
+            </div>
             <label class="field">MAP LAYOUT<select id="layout"></select></label>
-            <canvas id="preview" width="420" height="124"></canvas>
-            <label><input type="checkbox" id="pistol" /> Backup pistol</label>
-            <label><input type="checkbox" id="aid" checked /> Aim aid &middot; F</label>
+            <canvas id="preview" width="480" height="192"></canvas>
+            <div class="toggles">
+              <label><input type="checkbox" id="pistol" checked /> Backup pistol</label>
+              <label><input type="checkbox" id="aid" checked /> Aim aid &middot; F</label>
+            </div>
             <div id="bots">
               <select id="level" aria-label="Bot difficulty">
                 <option value="1">Easy</option>
@@ -123,9 +136,9 @@
     <aside id="pause" hidden>
       <div class="card">
         <div class="eyebrow">MATCH LIVE</div>
-        <h2 id="pauseTitle">Ready to play</h2>
+        <h2>Match in progress</h2>
         <p>WASD to move &middot; Right mouse to aim &middot; Left to fire</p>
-        <button id="resume" class="primary wide">Enter match <span>&#8594;</span></button>
+        <button id="resume" class="primary wide">Resume <span>Esc</span></button>
         <button class="options wide">Controls &amp; settings</button>
         <button class="leave wide">Leave match</button>
       </div>
@@ -170,12 +183,12 @@
           <dd>Reload</dd>
           <dt>F</dt>
           <dd>Hold for aim aid</dd>
-          <dt>Q</dt>
+          <dt>Q / Wheel</dt>
           <dd>Switch weapon</dd>
           <dt>Tab</dt>
           <dd>Scoreboard</dd>
           <dt>Esc</dt>
-          <dd>Release mouse</dd>
+          <dd>Menu / resume</dd>
         </dl>
       </div>
       <button class="primary wide" id="done">Done</button>

@@ -7,9 +7,11 @@ The [game concept](../../../../CONCEPT.md) calls for quick multiplayer firefight
 ## What Changes
 
 - Build a first-person arcade shooter with a gritty, almost apocalyptic look. Keep aiming responsive straight out of a sprint and make respawns short.
-- Make the five-round hunting rifle the only weapon by default. Offer a backup pistol as a room rule, not a player upgrade.
-- Keep only the loaded round count permanently on screen. Use the scope, sound, environmental motion and visible impacts for feedback.
+- Start everyone with the five-round hunting rifle and a backup pistol. Hosts can select rifle-only play.
+- Replace the ammunition overlay with visible rounds in each weapon. Keep the rifle in view under the optic.
+- Give the menu its own visual identity, editable radio callsigns and stacked mode buttons. Start in play, without an entry prompt.
 - Support Team Deathmatch and Free for All on six layouts of one map, with shared dynamic weather and optional scoped aim assistance.
+- Differentiate the factory, central summit and eastern peaks. Extend Large north and south and point spawns through open exits.
 - Serve the browser client and authoritative matches from one deployable application.
 
 ## Capabilities

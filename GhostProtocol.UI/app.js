@@ -1,15 +1,15 @@
 import { View } from './view.js';
-import { clamp, vec } from './world.js';
+import { clamp, ground, inside, vec } from './world.js';
 import { Sound, describe } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const labels = {
-  west: 'Small / West',
-  middle: 'Small / Middle',
-  east: 'Small / East',
+  west: 'West / Foundry',
+  middle: 'Middle / Highpoint',
+  east: 'East / Split Ridge',
   'west-middle': 'Medium / West + Middle',
   'middle-east': 'Medium / Middle + East',
-  large: 'Large / Full map'
+  large: 'Large / All five sectors'
 };
 const levels = ['', 'Easy', 'Medium', 'Hard'];
 const teams = ['Alpha', 'Bravo'];
@@ -90,7 +90,10 @@ function callsign() {
 function rooms(list) {
   const container = $('roomList');
   $('noRooms').hidden = list.length !== 0;
-  if (!$('unlock').hidden && !list.some((room) => room.id === roomId && room.phase === 'lobby' && room.count < 12)) {
+  if (
+    !$('unlock').hidden &&
+    !list.some((room) => room.id === roomId && room.phase === 'lobby' && room.count < 12)
+  ) {
     $('unlock').hidden = true;
     $('entry').value = '';
   }
@@ -116,8 +119,7 @@ function rooms(list) {
     btn.firstElementChild.textContent = `${room.title}  /  ${room.count} of 12${room.locked ? '  /  Locked' : ''}`;
     const r = room.rules;
     const mode = r.mode === 'tdm' ? 'Team Deathmatch' : 'Free for All';
-    btn.lastElementChild.textContent =
-      `${mode} · ${labels[r.layout]} · ${r.pistol ? 'Pistol' : 'Rifles only'} · Aim aid ${r.aid ? 'on' : 'off'} · ${latency} ms · ${room.phase}`;
+    btn.lastElementChild.textContent = `${mode} · ${labels[r.layout]} · ${r.pistol ? 'Pistol' : 'Rifles only'} · Aim aid ${r.aid ? 'on' : 'off'} · ${latency} ms · ${room.phase}`;
     btn.disabled = room.phase !== 'lobby' || room.count >= 12;
   }
   for (const stale of previous.values()) stale.remove();
@@ -126,24 +128,45 @@ function preview(layout) {
   const c = $('preview'),
     ctx = c.getContext('2d'),
     map = maps[layout];
-  ctx.fillStyle = '#19221e';
+  if (c.dataset.layout === layout) return;
+  c.dataset.layout = layout;
+  ctx.fillStyle = '#091920';
   ctx.fillRect(0, 0, c.width, c.height);
-  const width = map.right - map.left;
-  ctx.fillStyle = '#425044';
-  ctx.fillRect(5, 6, 410, 112);
+  const sx = 460 / (map.right - map.left),
+    sz = 87 / map.depth;
+  const px = (x) => 10 + (x - map.left) * sx,
+    pz = (z) => 96 + z * sz;
+  for (let x = map.left; x < map.right; x++)
+    for (let z = -map.depth; z < map.depth; z++) {
+      if (!inside(map, x + 0.5, z + 0.5)) continue;
+      const height = Math.max(0, ground(x, z));
+      ctx.fillStyle = `hsl(180 24% ${23 + Math.floor(height / 2) * 5}%)`;
+      ctx.fillRect(px(x), pz(z), sx + 0.5, sz + 0.5);
+    }
   for (const b of map.blocks) {
-    ctx.fillStyle = b.kind === 'container' ? '#d6a16b' : '#9b9c83';
-    ctx.fillRect(
-      5 + ((b.x - b.w / 2 - map.left) * 410) / width,
-      6 + (b.z - b.d / 2 + 50) * 1.12,
-      (b.w * 410) / width,
-      b.d * 1.12
-    );
+    if (b.kind === 'roof') continue;
+    ctx.fillStyle = b.kind === 'container' ? '#d6a16b' : '#99a8a5';
+    ctx.fillRect(px(b.x - b.w / 2), pz(b.z - b.d / 2), b.w * sx, b.d * sz);
   }
   for (const p of map.spawns) {
-    ctx.fillStyle = p.z > 0 ? '#92e1c7' : '#f4b461';
-    ctx.fillRect(2 + ((p.x - map.left) * 410) / width, 3 + (p.z + 50) * 1.12, 6, 6);
+    ctx.fillStyle = p.z > 0 ? '#deff55' : '#ff947e';
+    ctx.fillRect(px(p.x) - 2, pz(p.z) - 2, 5, 5);
   }
+  ctx.font = 'bold 22px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'white';
+  ctx.shadowColor = '#000';
+  ctx.shadowBlur = 4;
+  for (const [x, z, name] of [
+    [-72, 0, 'FOUNDRY'],
+    [0, 0, 'HIGHPOINT'],
+    [72, 0, 'RIDGE'],
+    [0, -66, 'NORTH'],
+    [0, 68, 'SOUTH']
+  ]) {
+    if (inside(map, x, z)) ctx.fillText(name, px(x), pz(z) + 5);
+  }
+  ctx.shadowBlur = 0;
 }
 function renderLobby(data) {
   lobby = data;
@@ -153,7 +176,11 @@ function renderLobby(data) {
   $('roomTitle').textContent = data.title;
   $('roomInfo').textContent =
     `${data.locked ? 'Protected' : 'Open'} · ${data.players.length}/12 · ${host ? 'Host' : 'Guest'}`;
-  for (const id of ['mode', 'layout', 'pistol', 'aid']) {
+  for (const button of $('mode').children) {
+    button.disabled = !host;
+    button.setAttribute('aria-pressed', String(button.value === rules.mode));
+  }
+  for (const id of ['layout', 'pistol', 'aid']) {
     $(id).disabled = !host;
     if (typeof rules[id] === 'boolean') $(id).checked = rules[id];
     else $(id).value = rules[id];
@@ -221,10 +248,6 @@ function snapshot(msg) {
   state = msg;
   view.snapshot(state, spawn);
   $('black').hidden = s.alive;
-  $('ammo').textContent = String(s.ammo).padStart(2, '0');
-  $('ammo').classList.toggle('loading', s.reload > 0);
-  $('ammo').hidden = !s.alive;
-  $('hud').classList.toggle('wounded', s.wounded);
   audio.weather(msg.rain);
   if (keys.has('Tab')) score(msg);
 }
@@ -263,8 +286,9 @@ function receive(msg) {
       show('');
       playing = true;
       $('options').close();
-      $('pauseTitle').textContent = 'Ready to play';
-      $('pause').hidden = $('hud').hidden = false;
+      $('hud').hidden = false;
+      document.activeElement.blur();
+      resume();
       $('caption').textContent = '';
       $('scope').hidden = true;
       break;
@@ -343,13 +367,36 @@ function release() {
   active = false;
   if (document.pointerLockElement) document.exitPointerLock();
   if (playing) {
-    $('pauseTitle').textContent = 'Match in progress';
     $('pause').hidden = false;
     $('score').hidden = true;
   }
 }
-function bind() {
-  $('name').value = localStorage.getItem('gp-name') || `Ghost ${Math.floor(100 + Math.random() * 900)}`;
+function resume() {
+  active = true;
+  $('pause').hidden = true;
+  audio.enable();
+  captureMouse();
+}
+async function captureMouse() {
+  if (document.pointerLockElement || !$('world').requestPointerLock) return;
+  try {
+    await $('world').requestPointerLock();
+  } catch (e) {
+    // Remote starts and Escape do not always count as browser activation.
+    if (e.name !== 'NotAllowedError' && e.name !== 'SecurityError' && e.name !== 'NotSupportedError')
+      error(e.message);
+  }
+}
+function bind(callsigns) {
+  const shuffle = () => {
+    const choices = callsigns.filter((word) => !$('name').value.startsWith(word + ' '));
+    const pick = (n) => Math.floor(Math.random() * n);
+    $('name').value = `${choices[pick(choices.length)]} ${1 + pick(6)}-${1 + pick(9)}`;
+    localStorage.setItem('gp-name', $('name').value);
+  };
+  $('shuffle').onclick = shuffle;
+  $('name').value = localStorage.getItem('gp-name') || '';
+  if (!$('name').value || /^Ghost \d{3}$/.test($('name').value)) shuffle();
   $('create').disabled = $('join').disabled = true;
   $('create').onclick = () => {
     if (!callsign()) return;
@@ -374,16 +421,12 @@ function bind() {
   document.querySelectorAll('.options').forEach((b) => (b.onclick = () => $('options').showModal()));
   $('done').onclick = () => $('options').close();
   for (const [key, label] of Object.entries(labels)) $('layout').add(new Option(label, key));
-  for (const id of ['mode', 'layout', 'pistol', 'aid'])
-    $(id).onchange = () =>
-      send('settings', {
-        rules: {
-          mode: $('mode').value,
-          layout: $('layout').value,
-          pistol: $('pistol').checked,
-          aid: $('aid').checked
-        }
-      });
+  const settings = (mode) =>
+    send('settings', {
+      rules: { mode, layout: $('layout').value, pistol: $('pistol').checked, aid: $('aid').checked }
+    });
+  for (const button of $('mode').children) button.onclick = () => settings(button.value);
+  for (const id of ['layout', 'pistol', 'aid']) $(id).onchange = () => settings(rules.mode);
   $('chat').onsubmit = (e) => {
     e.preventDefault();
     send('chat', { text: $('message').value });
@@ -406,19 +449,11 @@ function bind() {
     };
   }
   $('fov').oninput();
-  $('resume').onclick = async () => {
-    audio.enable();
-    try {
-      await $('world').requestPointerLock();
-    } catch {
-      error('Mouse capture failed. Click Enter match again, or open the game in a desktop browser.');
-    }
-  };
+  $('resume').onclick = resume;
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement === $('world') && playing) {
-      active = true;
-      $('pause').hidden = true;
-    } else release();
+    if (document.pointerLockElement) {
+      if (!active) document.exitPointerLock();
+    } else if (active) release();
   });
   window.addEventListener('blur', () => {
     if (active) release();
@@ -434,12 +469,28 @@ function bind() {
   });
   document.addEventListener('mousedown', (e) => {
     if (!active) return;
+    if (!document.pointerLockElement) {
+      captureMouse();
+      audio.enable();
+    }
     if (e.button === 2) {
       aim = true;
       controls();
     }
     if (e.button === 0) controls('fire');
   });
+  let lastScroll = -Infinity;
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      if (!active || !e.deltaY || e.ctrlKey) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (rules.pistol && now - lastScroll > 250) controls('switch');
+      lastScroll = now;
+    },
+    { passive: false }
+  );
   document.addEventListener('mouseup', (e) => {
     if (e.button === 2) {
       aim = false;
@@ -447,6 +498,10 @@ function bind() {
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && playing && !$('options').open) {
+      if (!e.repeat) active ? release() : resume();
+      return;
+    }
     if (!active) return;
     e.preventDefault();
     if (e.repeat) return;
@@ -477,9 +532,10 @@ function frame(time) {
   } else if (page) view.menu(time * 0.001, lobby?.players.length ?? 1);
 }
 async function boot() {
-  bind();
-  const response = await fetch('/arenas');
+  const [response, names] = await Promise.all([fetch('/arenas'), fetch('/callsigns')]);
   if (!response.ok) throw new Error(`Map server returned ${response.status}`);
+  if (!names.ok) throw new Error(`Callsign server returned ${names.status}`);
+  bind(await names.json());
   maps = await response.json();
   view = new View(maps);
   connect();
