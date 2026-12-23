@@ -2,43 +2,46 @@
 
 ## 1. First playable match
 
-- [ ] 1.1 Serve the `GhostProtocol.UI` desktop SPA from `GhostProtocol.API` and connect two browser clients to one server-owned room.
-- [ ] 1.2 Build one Small layout with two protected spawn areas, a long sightline, a short covered route and solid collision.
-- [ ] 1.3 Implement first-person movement, immediate sprint-to-aim, the lens-only zoom, sway, breath control and the loaded round count.
-- [ ] 1.4 Implement the common five-round rifle, bolt cycle, reload, projectile impacts, wound and death states on the server.
-- [ ] 1.5 Implement Team Deathmatch with 50 tickets per team, friendly fire off, a ten-minute deadline, safe respawns, final standings and return to lobby.
-- [ ] 1.6 Let a solo host add one opposing bot that moves, fires, dies and respawns under the same rules.
-- [ ] 1.7 Test duplicate deaths, friendly hits, last-ticket victory, timed wins and draws, empty rifles, exposed spawns and late events after round end.
-- [ ] 1.8 Play the complete loop in two browsers and again with one browser and a bot. Record time to first contact, sprint-to-scope response, respawn time and any deaths before control returns.
+- [x] 1.1 Serve the `GhostProtocol.UI` desktop SPA from `GhostProtocol.API` and connect two browser clients to one server-owned room.
+- [x] 1.2 Build one Small layout with two protected spawn areas, a long sightline, a short covered route and solid collision.
+- [x] 1.3 Implement first-person movement, immediate sprint-to-aim, the lens-only zoom, sway, breath control and the loaded round count.
+- [x] 1.4 Implement the common five-round rifle, bolt cycle, reload, projectile impacts, wound and death states on the server.
+- [x] 1.5 Implement Team Deathmatch with 50 tickets per team, friendly fire off, a ten-minute deadline, safe respawns, final standings and return to lobby.
+- [x] 1.6 Let a solo host add one opposing bot that moves, fires, dies and respawns under the same rules.
+- [x] 1.7 Test duplicate deaths, friendly hits, last-ticket victory, timed wins and draws, empty rifles, exposed spawns and late events after round end.
+- [x] 1.8 Play the complete loop in two browsers and again with one browser and a bot. Record time to first contact, sprint-to-scope response, respawn time and any deaths before control returns.
+
+Local container playtest: two Chromium clients agreed on the 20-kill result and returned to the lobby. The first visible opponent appeared at 0.36 s; the first observed respawn took 2.18 s with no opponent in sight. The sprint-to-visible-scope browser check took 3.06 s including Playwright input and SwiftShader software rendering. This is not a hardware-accelerated latency measurement.
 
 ## 2. Sessions and additional rules
 
-- [ ] 2.1 Add the live map flyover, room list, public creation, password-protected entry, retry feedback and the empty-room-list state.
-- [ ] 2.2 Add the shared roster, suit preview, ready states, lobby chat, layout preview and host-only team and rule controls.
-- [ ] 2.3 Implement Free for All with individual scoring, no friendly cues and immediate victory at 20 kills.
-- [ ] 2.4 Add the optional pistol, two-weapon draw animation and separate ammunition state, keeping new rooms rifle-only.
-- [ ] 2.5 Add Easy, Medium and Hard bot behaviour and test perception, reaction delay and consistency against the same encounters.
-- [ ] 2.6 Test admission, room isolation, host permissions, frozen match settings and rematches with fresh scores and equipment.
+- [x] 2.1 Add the live map flyover, room list, public creation, password-protected entry, retry feedback and the empty-room-list state.
+- [x] 2.2 Add the shared roster, suit preview, ready states, lobby chat, layout preview and host-only team and rule controls.
+- [x] 2.3 Implement Free for All with individual scoring, no friendly cues and immediate victory at 20 kills.
+- [x] 2.4 Add the optional pistol, two-weapon draw animation and separate ammunition state, keeping new rooms rifle-only.
+- [x] 2.5 Add Easy, Medium and Hard bot behaviour and test perception, reaction delay and consistency against the same encounters.
+- [x] 2.6 Test admission, room isolation, host permissions, frozen match settings and rematches with fresh scores and equipment.
 
 ## 3. Arena and weather
 
-- [ ] 3.1 Complete West, Middle and East and define boundaries and spawn sets for the six permitted layouts.
-- [ ] 3.2 Check all layouts for alternate routes, exposed spawns, blocked shots through concrete and consistent grass concealment at different graphics settings.
-- [ ] 3.3 Synchronize gradual weather sequences and add wind cues, rain audio and low-ground fog.
-- [ ] 3.4 Tune flight time, drop and drift for direct short shots and readable long-range corrections. Test repeatability across clients.
-- [ ] 3.5 Implement hold-F correction and its room toggle. Verify stationary surfaces, moving opponents, scope exit, key release and disabled rooms.
+- [x] 3.1 Complete West, Middle and East and define boundaries and spawn sets for the six permitted layouts.
+- [x] 3.2 Check all layouts for alternate routes, exposed spawns, blocked shots through concrete and consistent grass concealment at different graphics settings.
+- [x] 3.3 Synchronize gradual weather sequences and add wind cues, rain audio and low-ground fog.
+- [x] 3.4 Tune flight time, drop and drift for direct short shots and readable long-range corrections. Test repeatability across clients.
+- [x] 3.5 Implement hold-F correction and its room toggle. Verify stationary surfaces, moving opponents, scope exit, key release and disabled rooms.
 
 ## 4. Presentation and multiplayer verification
 
-- [ ] 4.1 Finish first-person body and weapon animation, worn materials, spatial shot sounds, debris, wound feedback and the brief death transition.
-- [ ] 4.2 Add visible-only friendly identification, the Tab scoreboard and last-minute radio call. Check for unwanted HUD elements across both modes.
-- [ ] 4.3 Add field of view, motion, contrast and caption preferences. Compare across presets to check for unintended information advantages.
-- [ ] 4.4 Test authoritative correction, hidden-player visibility, delayed inputs and agreement on final results across separate browsers.
+- [x] 4.1 Finish first-person body and weapon animation, worn materials, spatial shot sounds, debris, wound feedback and the brief death transition.
+- [x] 4.2 Add visible-only friendly identification, the Tab scoreboard and last-minute radio call. Check for unwanted HUD elements across both modes.
+- [x] 4.3 Add field of view, motion, contrast and caption preferences. Compare across presets to check for unintended information advantages.
+- [x] 4.4 Test authoritative correction, hidden-player visibility, delayed inputs and agreement on final results across separate browsers.
 
 ## 5. Standalone delivery
 
-- [ ] 5.1 Bundle the SPA, game assets, licence inventory and required notices with the C# host. Check runtime loading without external asset services.
-- [ ] 5.2 Build `GhostProtocol.Docker\Dockerfile` and exercise a complete two-browser match against the container.
-- [ ] 5.3 Update `.github\workflows\publish-docker.yml` to build and tag the Ghost Protocol image. Check missing-secret failure and publication with owner-provided registry credentials.
-- [ ] 5.4 Add deployment, service and ingress manifests to `GhostProtocol.Kubernetes` for `ghostprotocol` and `ghostprotocol.danielmigchels.nl`.
+- [x] 5.1 Bundle the SPA, game assets, licence inventory and required notices with the C# host. Check runtime loading without external asset services.
+- [x] 5.2 Build `GhostProtocol.Docker\Dockerfile` and exercise a complete two-browser match against the container.
+- [x] 5.3 Update `.github\workflows\publish-docker.yml` to build and tag the Ghost Protocol image.
+- [ ] 5.3a Check missing-secret failure and publication with owner-provided registry credentials on GitHub Actions.
+- [x] 5.4 Add deployment, service and ingress manifests to `GhostProtocol.Kubernetes` for `ghostprotocol` and `ghostprotocol.danielmigchels.nl`.
 - [ ] 5.5 Verify the release through the configured ingress, from menu to shared match and back to the lobby.

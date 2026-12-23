@@ -7,7 +7,15 @@
 !GhostProtocol.UI/*.css
 !GhostProtocol.UI/*.html
 !GhostProtocol.UI/*.json
+!GhostProtocol.UI/*.txt
+!GhostProtocol.UI/*.svg
+!GhostProtocol.Tests/
+!GhostProtocol.Tests/*.cs
+!GhostProtocol.Tests/*.csproj
 GhostProtocol.UI/node_modules/
 GhostProtocol.API/bin/
 GhostProtocol.API/obj/
 GhostProtocol.API/wwwroot/
+GhostProtocol.Tests/bin/
+GhostProtocol.Tests/obj/
+GhostProtocol.UI/test/

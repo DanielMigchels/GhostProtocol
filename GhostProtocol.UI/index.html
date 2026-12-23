@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ghost Protocol</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="mark.svg" />
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="hud" hidden>
+      <div id="scope" hidden><i id="point" hidden></i></div>
+      <div id="friendly" hidden></div>
+      <div id="ammo"></div>
+      <div id="caption"></div>
+      <div id="black" hidden></div>
+    </div>
+    <main id="menu">
+      <header>
+        <span class="brand"><img src="mark.svg" width="38" alt="" /> GP <b>//</b> MULTIPLAYER</span>
+        <span id="status">CONNECTING</span>
+      </header>
+      <section id="home" class="panel">
+        <div class="eyebrow">01 &nbsp; / &nbsp; ONLINE PLAY</div>
+        <h1>GHOST<br /><span>PROTOCOL</span></h1>
+        <p class="tag">One rifle. Every shot counts.</p>
+        <label class="field"
+          >CALLSIGN<input id="name" maxlength="18" autocomplete="off" spellcheck="false"
+        /></label>
+        <button class="primary wide" id="create">Create session <span>+</span></button>
+        <button class="wide" id="join">Join session <span>&#8594;</span></button>
+      </section>
+      <section class="panel" id="createRoom" hidden>
+        <div class="eyebrow">HOST MATCH</div>
+        <h2>Create session</h2>
+        <form id="creation">
+          <label class="field">SESSION NAME<input id="title" maxlength="32" placeholder="My room" /></label>
+          <label class="field"
+            >PASSWORD &middot; OPTIONAL<input
+              type="password"
+              id="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="Open to everyone"
+          /></label>
+          <button class="primary wide">Open lobby <span>&#8594;</span></button>
+        </form>
+        <button class="back wide">Back</button>
+      </section>
+      <section class="panel large" id="browser" hidden>
+        <div class="eyebrow">SESSION BROWSER</div>
+        <h2>Join session</h2>
+        <div id="roomList"></div>
+        <form id="unlock" hidden>
+          <label class="field"
+            ><span id="lockedRoom"></span
+            ><input
+              type="password"
+              id="entry"
+              maxlength="64"
+              autocomplete="off"
+              placeholder="Room password"
+              required
+          /></label>
+          <button class="primary">Join</button>
+        </form>
+        <button id="refresh">Refresh</button> <button class="back">Back</button>
+      </section>
+      <section id="lobby" class="panel large" hidden>
+        <div class="eyebrow" id="roomInfo"></div>
+        <h2 id="roomTitle"></h2>
+        <div class="columns">
+          <div>
+            <label class="field"
+              >GAME MODE<select id="mode">
+                <option value="tdm">Team Deathmatch</option>
+                <option value="ffa">Free for All</option>
+              </select></label
+            >
+            <label class="field">MAP LAYOUT<select id="layout"></select></label>
+            <canvas id="preview" width="420" height="124"></canvas>
+            <label><input type="checkbox" id="pistol" /> Backup pistol</label>
+            <label><input type="checkbox" id="aid" checked /> Aim aid &middot; F</label>
+            <div id="bots">
+              <select id="level" aria-label="Bot difficulty">
+                <option value="1">Easy</option>
+                <option value="2" selected>Medium</option>
+                <option value="3">Hard</option>
+              </select>
+              <button id="addBot">+ Add bot</button>
+            </div>
+          </div>
+          <div>
+            <div class="eyebrow">ROSTER</div>
+            <div id="roster"></div>
+            <div id="log" role="log"></div>
+            <form id="chat">
+              <input
+                id="message"
+                maxlength="180"
+                placeholder="Lobby chat..."
+                autocomplete="off"
+                aria-label="Lobby message"
+              /><button>Send</button>
+            </form>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="leave">Leave</button><button id="ready">Ready</button
+          ><button class="primary" id="start">Start match</button>
+        </div>
+      </section>
+      <footer>
+        <button class="options">Controls &amp; settings</button
+        ><a href="credits.txt" target="_blank">Credits</a>
+      </footer>
+    </main>
+    <aside id="pause" hidden>
+      <div class="card">
+        <div class="eyebrow">MATCH LIVE</div>
+        <h2 id="pauseTitle">Ready to play</h2>
+        <p>WASD to move &middot; Right mouse to aim &middot; Left to fire</p>
+        <button id="resume" class="primary wide">Enter match <span>&#8594;</span></button>
+        <button class="options wide">Controls &amp; settings</button>
+        <button class="leave wide">Leave match</button>
+      </div>
+    </aside>
+    <aside id="score" hidden>
+      <div class="card">
+        <div class="eyebrow" id="round"></div>
+        <h2 id="scoreline"></h2>
+        <div id="scores"></div>
+      </div>
+    </aside>
+    <dialog id="options">
+      <div class="eyebrow">PREFERENCES</div>
+      <h2>Field settings</h2>
+      <div class="columns">
+        <div>
+          <label class="field"
+            >FIELD OF VIEW <output id="degrees"></output
+            ><input id="fov" type="range" min="54" max="95" value="72"
+          /></label>
+          <label class="field"
+            >LOOK SENSITIVITY<input type="range" id="sensitivity" min="1" max="20" value="8"
+          /></label>
+          <label class="field">VOLUME<input type="range" id="volume" min="0" max="100" value="55" /></label>
+          <label><input id="low" type="checkbox" /> Low graphics</label>
+          <label><input id="reduced" type="checkbox" /> Reduced motion</label>
+          <label><input id="contrast" type="checkbox" /> High-contrast reticle</label>
+          <label><input id="captions" type="checkbox" /> Sound captions</label>
+        </div>
+        <dl>
+          <dt>W A S D</dt>
+          <dd>Move</dd>
+          <dt>Shift</dt>
+          <dd>Sprint / hold breath</dd>
+          <dt>C / Z</dt>
+          <dd>Crouch / prone</dd>
+          <dt>Right click</dt>
+          <dd>Hold to aim</dd>
+          <dt>Left click</dt>
+          <dd>Fire</dd>
+          <dt>R</dt>
+          <dd>Reload</dd>
+          <dt>F</dt>
+          <dd>Hold for aim aid</dd>
+          <dt>Q</dt>
+          <dd>Switch weapon</dd>
+          <dt>Tab</dt>
+          <dd>Scoreboard</dd>
+          <dt>Esc</dt>
+          <dd>Release mouse</dd>
+        </dl>
+      </div>
+      <button class="primary wide" id="done">Done</button>
+    </dialog>
+    <div id="error" role="alert" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,72 @@
+# Ghost Protocol
+
+Browser-based, first-person multiplayer for 2-12 participants per room. Everyone starts with a scoped bolt-action rifle. The host can enable a backup pistol and disable the scope's wind and drop correction. Team Deathmatch lasts up to ten minutes; Free for All ends at 20 kills.
+
+## Play
+
+Use a desktop browser with WebGL 2, hardware acceleration, keyboard and mouse. Enter a callsign, choose **Create session** and open the lobby. For solo play select **Add bot**. Friends can use **Join session** on the same site before the round starts. Protected rooms still appear in the list but require a password.
+
+The host chooses the layout and mode. In Team Deathmatch click a player's team button to move them. Ready status is informational. Choose **Start match**, then each player clicks **Enter match** to capture the mouse. Escape releases it without pausing the match.
+
+| Input | Action |
+| --- | --- |
+| WASD / mouse | Move / look |
+| Shift | Sprint, or briefly steady the scope while aiming |
+| C / Z | Toggle crouch / prone |
+| Right mouse / left mouse | Hold to aim / fire |
+| F | Hold for the red correction point while scoped, if enabled |
+| R / Q | Reload / swap weapon if enabled |
+| Tab | Hold for standings |
+
+The on-screen number is the active weapon's loaded ammunition. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
+
+## Publish and deploy
+
+The `Publish to Docker Hub` workflow runs on pushes to `main` or a manual dispatch on `main`. Configure GitHub Actions secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` with a Docker Hub account and write-capable token for `danielmigchels/ghostprotocol`. It builds a Linux amd64 image, runs the simulation and Chromium checks, then pushes the tested image with the commit SHA and `latest` tags. The workflow does not access the cluster.
+
+After publication, ensure the cluster can pull the image, has a default Ingress controller supporting WebSocket upgrades and preserves the original Host header. Point `ghostprotocol.danielmigchels.nl` at the ingress address. Set `spec.ingressClassName` on the Ingress if the cluster has no default. The manifest assumes a publicly pullable image and does not provision a TLS certificate. Configure TLS on your ingress or front proxy before using passwords over a public network.
+
+From the repository root in PowerShell:
+
+```powershell
+kubectl apply -f .\GhostProtocol.Kubernetes
+kubectl rollout status deployment/ghostprotocol -n ghostprotocol
+kubectl get ingress -n ghostprotocol
+```
+
+Open the configured host, check that `/healthz` returns HTTP 200 and the menu shows **Online**, then join the same room from two browsers. The SPA, `/arenas` and `/ws` must all route to the same service. To check the service independently of DNS and ingress, run `kubectl port-forward -n ghostprotocol service/ghostprotocol 8080:80` and open `http://127.0.0.1:8080`.
+
+**Keep one replica.** Rooms are in server memory. Restarting the pod ends all matches. Applying unchanged YAML does not fetch a new `latest` image. After a new publish, run `kubectl rollout restart deployment/ghostprotocol -n ghostprotocol` between matches, or replace `latest` in the manifest with the published commit tag before applying it.
+
+## Run locally
+
+With Docker Desktop in Linux container mode:
+
+```powershell
+docker build -f .\GhostProtocol.Docker\Dockerfile -t ghostprotocol:local .
+docker run --rm -p 127.0.0.1:8080:8080 ghostprotocol:local
+```
+
+Alternatively, with the .NET 10 SDK and Node.js 24:
+
+```powershell
+npm.cmd --prefix .\GhostProtocol.UI ci
+dotnet run --project .\GhostProtocol.API --urls http://127.0.0.1:8080
+```
+
+Open `http://127.0.0.1:8080`. The .NET build copies the client modules, Three.js, font and notices into the output. Rebuild after UI edits. The game needs no separate frontend service, database or external asset host.
+
+## Checks
+
+Run `dotnet run --project .\GhostProtocol.Tests -c Release` for deterministic match, weapon, arena and bot checks. With the server running, use a second PowerShell terminal for the browser checks:
+
+```powershell
+Set-Location .\GhostProtocol.UI
+npm.cmd ci
+npx.cmd playwright install chromium --only-shell
+npm.cmd test
+```
+
+Set `GAME_URL` to override the default loopback URL. Set `GAME_FULL_ROUND=1` to additionally run a real-time Free for All through a 20-kill finish and compare both browsers' scoreboards. Use a dedicated test instance: these checks create rooms.
+
+See the [OpenSpec proposal](GhostProtocol.Spec/openspec/changes/add-sniper-multiplayer/proposal.md) and [asset credits](GhostProtocol.UI/credits.txt).
