@@ -61,6 +61,31 @@ export class Sound {
     }
     describe(own ? 'Shot' : passing ? 'Passing crack' : distance > 35 ? 'Distant gunfire' : 'Nearby gunfire');
   }
+  thud(distance) {
+    this.burst(260, 0.32, Math.min(0.55, 9 / (distance + 2)));
+  }
+  // A two-part pulse that grows louder and quicker the more worn out the shooter is.
+  heartbeat(level) {
+    const c = this.ctx;
+    if (!c || level < 0.35) return;
+    const volume = Math.min(0.5, (level - 0.25) * 0.7);
+    for (const [delay, pitch] of [
+      [0, 58],
+      [0.17, 46]
+    ]) {
+      const start = c.currentTime + delay,
+        osc = c.createOscillator(),
+        gain = c.createGain();
+      osc.frequency.setValueAtTime(pitch, start);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.62, start + 0.13);
+      gain.gain.setValueAtTime(volume * (delay ? 0.7 : 1), start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.15);
+      osc.connect(gain).connect(this.master);
+      osc.start(start);
+      osc.stop(start + 0.16);
+    }
+    if (level > 0.75) describe('Heart pounding');
+  }
   minute() {
     this.burst(4600, 0.25, 0.22);
     describe('One minute remaining');

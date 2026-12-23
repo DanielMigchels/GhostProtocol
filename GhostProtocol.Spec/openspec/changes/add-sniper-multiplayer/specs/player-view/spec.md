@@ -34,29 +34,86 @@ The rifle SHALL rise smoothly to the shoulder. Only the image inside the lens SH
 
 ### Requirement: Minimal play overlay
 
-Both weapons SHALL show their own loaded cartridges through a physical magazine window when held at rest. The game SHALL NOT show an ammunition overlay, hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed, directional damage arrows, health bar or stamina bar.
+Both weapons SHALL carry a magazine whose open back shows the rear faces of the cartridges. Cartridges SHALL disappear as they are fired, but the player need not be able to read an exact count. The game SHALL NOT show an ammunition overlay, hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed, directional damage arrows, health bar, stamina bar or heart-rate meter.
 
 #### Scenario: Move and fire unscoped
 
 - **WHEN** a player walks, sprints and fires a loaded rifle without aiming
-- **THEN** one cartridge disappears per accepted shot and no targeting or scoring overlay appears
+- **THEN** the magazine has fewer cartridges after each accepted shot and no targeting or scoring overlay appears
 
 #### Scenario: Inspect the sidearm
 
 - **WHEN** the player empties the pistol
-- **THEN** the slide stays back and its magazine window is empty
-- **AND** a completed reload restores ten cases without changing the rifle magazine
+- **THEN** the slide stays back and its magazine shows no cartridges
+- **AND** a completed reload fills the pistol magazine without changing the rifle magazine
 
 #### Scenario: Inspect standings
 
 - **WHEN** a player holds Tab
 - **THEN** the roster and current mode's scores appear, with time remaining for a timed match
+- **AND** the player's own row is highlighted, including on the final standings
 - **AND** releasing Tab dismisses the scoreboard
 
 #### Scenario: Final minute
 
 - **WHEN** a timed match reaches one minute remaining
 - **THEN** a brief radio call announces the final minute without adding a permanent clock
+
+### Requirement: Readable weapon handling
+
+Weapon actions SHALL be animated from the authoritative timers. After each rifle shot the right hand SHALL leave the grip, draw the bolt back while the spent case ejects, push it forward and return, for as long as the server's cycle. A rifle reload SHALL lift the rifle, swap the magazine with the left hand and lower the rifle. A pistol reload SHALL drop the magazine from the grip and seat a fresh one. Other players' soldiers SHALL visibly work the bolt.
+
+#### Scenario: Fire, then follow up
+
+- **WHEN** a player fires the rifle and stays aimed
+- **THEN** the bolt work is visible below the optic until the next shot is ready
+
+#### Scenario: Reload the rifle
+
+- **WHEN** a player reloads from a partial magazine
+- **THEN** the rifle lifts, the old magazine leaves, a new one goes in, and the rifle is back at rest when the server reports five rounds
+
+### Requirement: Sprint carry
+
+While sprinting, the rifle SHALL be carried low and angled across the body and swing with the stride, rising smoothly into the aim.
+
+#### Scenario: Sprint
+
+- **WHEN** a player sprints
+- **THEN** the rifle drops into a running carry with a stronger stride bob and returns to the shoulder when the player aims
+
+### Requirement: Moving optic
+
+While scoped, the lens, housing and reticle SHALL move with the weapon's motion, while the blurred surroundings stay with the world. The reticle SHALL continue to mark the actual aim point.
+
+#### Scenario: Walk while aimed
+
+- **WHEN** a scoped player walks forward
+- **THEN** the optic and the rifle below it move together
+- **AND** the correction point, when held, stays aligned to the lens
+
+### Requirement: Physical eliminations
+
+An eliminated player SHALL collapse as a ragdoll from where they stood, carrying their movement and the force of the hit, and SHALL slide and tumble down steep ground. The body SHALL be solid against terrain and cover, SHALL remain for several seconds and SHALL NOT affect hit detection.
+
+#### Scenario: Shot on the hill
+
+- **WHEN** a player is eliminated on the central summit
+- **THEN** the body tumbles and slides down the slope and comes to rest lower on the hill
+
+### Requirement: Witnessed eliminations
+
+Only participants who could see the player before the hit SHALL see the fall. The victim's view SHALL follow their own falling body briefly, SHALL NOT turn toward the shooter and SHALL fade to black before respawn.
+
+#### Scenario: Unseen kill
+
+- **WHEN** an elimination happens behind solid cover from a participant's viewpoint
+- **THEN** that participant receives no ragdoll event
+
+#### Scenario: Own elimination
+
+- **WHEN** the local player is eliminated
+- **THEN** the view follows the falling body without turning toward the shooter and fades to black before the respawn
 
 ### Requirement: In-world combat feedback
 

@@ -12,6 +12,10 @@ The [game concept](../../../../CONCEPT.md) calls for quick multiplayer firefight
 - Give the menu its own visual identity, editable radio callsigns and stacked mode buttons. Start in play, without an entry prompt.
 - Support Team Deathmatch and Free for All on six layouts of one map, with shared dynamic weather and optional scoped aim assistance.
 - Differentiate the factory, central summit and eastern peaks. Extend Large north and south and point spawns through open exits.
+- Add jumping and a private heart rate: sprinting and jumping unsteady the rifle, resting settles it.
+- Make eliminations land immediately and read physically: a ragdoll that tumbles down slopes, a quick fall for the victim and a shorter wait to respawn.
+- Animate each weapon from server timers: bolt work after every rifle shot, a full magazine change, a lowered sprint carry and a scope that moves with the rifle.
+- Redraw magazines with the rear of the brass visible. Default new rooms to Free for All and highlight the viewer's own scoreboard row.
 - Serve the browser client and authoritative matches from one deployable application.
 
 ## Capabilities

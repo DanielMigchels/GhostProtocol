@@ -6,7 +6,7 @@ const base = process.env.GAME_URL || 'http://127.0.0.1:8080';
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 const roomName = `Smoke ${Date.now()}`;
-async function client(name) {
+async function client(name, intercept) {
   const page = await browser.newPage({ viewport: { width: 960, height: 640 } });
   page.setDefaultTimeout(30000);
   // Software WebGL on CI uses the same low preset available in Field settings.
@@ -20,17 +20,52 @@ async function client(name) {
   });
   page.on('request', (req) => assert.equal(new URL(req.url()).origin, new URL(base).origin));
   const frames = [];
-  page.on('websocket', (socket) =>
-    socket.on('framereceived', ({ payload }) => {
-      const packet = JSON.parse(payload);
-      frames.push(packet);
-      if (frames.length > 1000) frames.shift();
-    })
-  );
+  const record = (packet) => {
+    frames.push(packet);
+    if (frames.length > 1000) frames.shift();
+  };
+  if (intercept)
+    // Relay the socket so a check can add, hold and order server events.
+    await page.routeWebSocket(/\/ws$/, (socket) => {
+      const server = socket.connectToServer();
+      const send = (packet) => {
+        record(packet);
+        socket.send(JSON.stringify(packet));
+      };
+      socket.onMessage((message) => server.send(message));
+      server.onMessage((message) => intercept(JSON.parse(message), send));
+    });
+  else
+    page.on('websocket', (socket) =>
+      socket.on('framereceived', ({ payload }) => record(JSON.parse(payload)))
+    );
   await page.goto(base);
   await page.waitForSelector('#status.online');
   await page.fill('#name', name);
   return { page, frames };
+}
+// Share of pixels that differ noticeably between two PNG captures of the same area.
+async function difference(a, b) {
+  const lab = await browser.newPage();
+  const share = await lab.evaluate(
+    async ([a, b]) => {
+      const pixels = async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [x, y] = await Promise.all([pixels(a), pixels(b)]);
+      let changed = 0;
+      for (let i = 0; i < x.length; i += 4)
+        if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 30)
+          changed++;
+      return changed / (x.length / 4);
+    },
+    [a.toString('base64'), b.toString('base64')]
+  );
+  await lab.close();
+  return share;
 }
 async function capture(page, name) {
   if (process.env.GAME_SCREENSHOTS)
@@ -51,7 +86,18 @@ async function enter(page) {
   await page.waitForFunction(() => document.pointerLockElement?.id === 'world');
 }
 try {
-  const { page: host, frames } = await client('North');
+  // A staged fall that the host sees just before the server ends the round. Later packets wait until it is checked.
+  let finalFall, ended, held;
+  const { page: host, frames } = await client('North', (packet, send) => {
+    if (held) return held.push(() => send(packet));
+    if (packet.type === 'results' && finalFall) {
+      send(finalFall);
+      finalFall = undefined;
+      ended = true;
+      held = [];
+    }
+    send(packet);
+  });
   await host.click('#shuffle');
   const generated = await host.inputValue('#name');
   assert.match(generated, /^[A-Z][a-z]+ [1-6]-[1-9]$/);
@@ -87,6 +133,10 @@ try {
   await guest.click('#unlock button');
   await guest.waitForSelector('#lobby');
   assert.equal(await guest.locator('#mode button:disabled').count(), 2);
+  assert.equal(await guest.locator('#mode [value=ffa][aria-pressed=true]').count(), 1);
+  assert.equal(frames.find((m) => m.type === 'lobby').rules.mode, 'ffa');
+  await host.click('#mode [value=tdm]');
+  await guest.waitForSelector('#mode [value=tdm][aria-pressed=true]');
   await host.click('#mode [value=ffa]');
   await guest.waitForSelector('#mode [value=ffa][aria-pressed=true]');
   await host.click('#mode [value=tdm]');
@@ -122,6 +172,19 @@ try {
   );
   const sprint = frames.find((m) => m.type === 'state' && m.self.speed > 7);
   assert.ok(sprint, 'No sprint movement was recorded');
+  await until(
+    () =>
+      frames.some(
+        (m) => m.type === 'state' && m.self.heart > first.self.heart + 0.02 && m.self.beat > first.self.beat
+      ),
+    'Sprinting did not raise the heartbeat'
+  );
+  await host.keyboard.press('Space');
+  await until(() => frames.some((m) => m.type === 'state' && m.self.air), 'Jump did not leave the ground');
+  await until(
+    () => frames.findLast((m) => m.type === 'state' && m.self.alive)?.self.air === false,
+    'Jump never landed'
+  );
   const aimStarted = performance.now();
   await host.mouse.down({ button: 'right' });
   await host.keyboard.up('w');
@@ -139,6 +202,10 @@ try {
   await until(
     () => frames.some((m) => m.type === 'state' && m.self.ammo === 4),
     'Shot did not consume a round'
+  );
+  await until(
+    () => frames.some((m) => m.type === 'state' && m.self.ammo === 4 && m.self.bolt > 0),
+    'Bolt was not worked after the shot'
   );
   await until(
     () => frames.some((m) => m.type === 'state' && m.self.ammo === 4 && !m.self.cooldown),
@@ -182,12 +249,55 @@ try {
   );
   await host.keyboard.down('Tab');
   await host.waitForSelector('#score');
+  assert.equal(await host.locator('#scores .person.me').count(), 1);
+  assert.match(await host.locator('#scores .person.me').innerText(), /North/);
   await host.keyboard.up('Tab');
+  await host.waitForSelector('#score', { state: 'hidden' });
+  // The guest leaving ends the round; stage its body falling in the host's view at that moment.
+  const last = frames.findLast((m) => m.type === 'state');
+  const { position, yaw, pitch, eyeHeight } = last.self;
+  // Close enough that cover cannot hide it, centred on the view ray even when the host looks up or down.
+  const x = position.x + 2.2 * Math.sin(yaw),
+    z = position.z - 2.2 * Math.cos(yaw);
+  const floor = await host.evaluate(async ([x, z]) => (await import('/world.js')).ground(x, z), [x, z]);
+  finalFall = {
+    type: 'down',
+    id: last.players.find((p) => p.name === 'South').id,
+    life: 1,
+    position: { x, y: Math.max(floor, position.y + eyeHeight + 2.2 * Math.tan(pitch) - 0.9), z },
+    yaw: yaw + Math.PI,
+    pitch: 0,
+    eyeHeight: 1.65,
+    velocity: { x: 0, y: 0, z: 0 },
+    direction: { x: Math.sin(yaw), y: 0, z: -Math.cos(yaw) },
+    force: 6
+  };
+  // Freeze the host's clock so slow software rendering cannot outlast the short finale.
+  await host.clock.install();
+  await host.clock.pauseAt(Date.now() + 1000);
   await guest.bringToFront();
   if (await guest.isHidden('#pause')) await guest.keyboard.press('Escape');
   await guest.click('#pause .leave');
+  await until(() => ended, 'Round did not end on the staged fall');
+  await host.bringToFront();
+  // Weather, flags and the rifle hold still once the round ends, so only the body can change the picture.
+  await host.clock.runFor(300);
+  const falling = await host.screenshot();
+  await capture(host, 'finale-start');
+  await host.clock.runFor(800);
+  const fallen = await host.screenshot();
+  await capture(host, 'finale');
+  assert.ok(await host.isHidden('#score'), 'Scoreboard covered the winning kill');
+  const moved = await difference(falling, fallen);
+  console.log(`Winning kill kept falling: ${(moved * 100).toFixed(1)}% of the view changed.`);
+  assert.ok(moved > 0.002, 'Winning kill froze on screen');
+  await host.clock.runFor(1000);
+  assert.ok(await host.isVisible('#score'), 'Final standings missing after the finale');
+  await host.clock.resume();
+  const queue = held;
+  held = undefined;
+  queue.forEach((send) => send());
   await guest.waitForSelector('#home');
-  await host.waitForSelector('#score');
   await host.waitForSelector('#lobby');
   console.log(
     'Two browsers: protected lobby, chat, shared round, movement, scope, ammo, results and return passed.'

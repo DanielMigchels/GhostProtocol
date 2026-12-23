@@ -53,3 +53,13 @@ Local container playtest: two Chromium clients agreed on the 20-kill result and 
 - [x] 6.3 Replace HUD ammunition with cartridge geometry, detail the sidearm and keep the rifle visible under the optic.
 - [x] 6.4 Build the western hall, central sniper hill, eastern peaks and northern and southern extensions. Update collision, navigation, fencing and preview.
 - [x] 6.5 Exercise protected full-room starts and forward exits on every layout and replay the two-browser flow.
+
+## 7. Second playtest revisions
+
+- [x] 7.1 Default new rooms to Free for All and highlight the viewer's row on the scoreboard and final standings.
+- [x] 7.2 Add server-authoritative jumping with matching client prediction and test walls, slopes, stance changes and double jumps.
+- [x] 7.3 Add heart rate, sway scaling, the owner-only heartbeat and tests that sprinting raises and resting lowers sway.
+- [x] 7.4 Send eliminations immediately to those who saw them, run state at 30 Hz, shorten respawn and tune the rifle's flight.
+- [x] 7.5 Add the ragdoll, slope sliding, victim fall camera and removal after rest. Keep a seen winning kill falling for about two seconds before the final standings.
+- [x] 7.6 Redraw both magazines with visible case bases, rebuild the reload, add bolt work and a sprint carry and move the optic with the rifle.
+- [x] 7.7 Update tests, check the browser flow and screenshots, rebuild the image and re-validate the specification.

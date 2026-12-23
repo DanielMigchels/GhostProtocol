@@ -48,6 +48,48 @@ An accepted rifle shot SHALL consume one loaded round, produce recoil and automa
 - **THEN** no projectile appears and the loaded count stays at zero
 - **AND** a completed reload with sufficient ammunition restores five rounds
 
+### Requirement: Jumping
+
+A player on the ground SHALL be able to jump, including while sprinting or aiming. The server SHALL resolve a short ballistic arc, and the client SHALL begin the same arc without waiting for confirmation. A jump from crouch or prone SHALL stand the player. A jump SHALL NOT climb cover, pass through a wall or leave the playable boundary, and a player in the air SHALL NOT jump again. Rifle aim SHALL be markedly less steady until landing.
+
+#### Scenario: Hop on open ground
+
+- **WHEN** a player presses jump on a slope
+- **THEN** the eye rises about one metre, lands on the terrain below and can jump again only after landing
+
+#### Scenario: Hop at a wall
+
+- **WHEN** a player jumps toward a wall taller than the jump
+- **THEN** the player stays on the open side of the wall
+
+### Requirement: Exertion
+
+Each participant SHALL have a heart rate that rises with sprinting, jumping and wounds and falls while walking, standing, crouched or prone, fastest when prone. A raised rate SHALL enlarge rifle sway and the time it takes to settle after raising the scope. A low rate SHALL give a steadier sight picture than a participant who has just been running. Breath hold SHALL steady the view without cancelling the effect. The pistol SHALL be unaffected.
+
+#### Scenario: Run, then scope
+
+- **WHEN** a player sprints for about ten seconds and then raises the scope
+- **THEN** the sight wanders far more than at rest
+
+#### Scenario: Settle down
+
+- **WHEN** the same player lies prone and waits for several seconds
+- **THEN** sway shrinks below the level of a player who has just walked up
+
+### Requirement: Heartbeat
+
+Only the owner SHALL hear their heartbeat, which SHALL quicken with the heart rate and be inaudible when calm. The game SHALL NOT show a heart-rate meter.
+
+#### Scenario: Run, then listen
+
+- **WHEN** a player sprints for about ten seconds
+- **THEN** the heartbeat is audible and quick, then fades once the player rests
+
+#### Scenario: Opponent's heart
+
+- **WHEN** a player sprints within sight of an opponent
+- **THEN** the opponent receives no heartbeat sound or heart-rate value for that player
+
 ### Requirement: Consistent rifle damage
 
 A valid direct head or torso hit from the rifle SHALL be lethal. A single limb hit on an uninjured opponent SHALL wound without preventing movement. Identical hits under the same conditions SHALL NOT use a random damage roll.

@@ -84,7 +84,7 @@ Free for All SHALL have no teams, friendly markers or shared tickets. Each parti
 
 ### Requirement: Fast return to play
 
-During an active round, a death SHALL interrupt control, briefly cut to black and return the player to a protected spawn within seconds when one is safe. The game SHALL NOT reveal the killer through a replay, outline, third-person view or free camera.
+During an active round, a death SHALL interrupt control, let the camera fall for about half a second, fade to black and return the player to a protected spawn within two seconds when one is safe. The game SHALL NOT reveal the killer through a replay, outline, third-person view or free camera.
 
 #### Scenario: Respawn during a firefight
 
@@ -92,9 +92,25 @@ During an active round, a death SHALL interrupt control, briefly cut to black an
 - **THEN** the player returns ready to move, unwounded, with a loaded rifle and a short route to the fight
 - **AND** the camera never follows the killer
 
+### Requirement: Prompt elimination feedback
+
+The server SHALL announce an elimination as soon as the shot is resolved rather than at the next periodic update, to the victim and to every participant who could see the victim before the hit. Periodic state SHALL be sent at the simulation rate. A stale snapshot SHALL NOT redraw an eliminated player.
+
+#### Scenario: Distant kill
+
+- **WHEN** a shooter eliminates a visible opponent
+- **THEN** the opponent stops standing and starts to fall in the same update that records the kill
+- **AND** a participant who could not see the opponent receives nothing about the fall
+
 ### Requirement: Round completion and rematch
 
-The server SHALL freeze the final result, cancel pending respawns, show a shared scoreboard and return players to the same lobby. Starting another round SHALL reset scores, timers and life states.
+The server SHALL freeze the final result, cancel pending respawns, show a shared scoreboard and return players to the same lobby. When the winning elimination is seen, the client SHALL keep drawing the fall for about two seconds before the scoreboard covers it. Starting another round SHALL reset scores, timers and life states.
+
+#### Scenario: Winning elimination plays out
+
+- **WHEN** a player sees the elimination that ends the round
+- **THEN** they receive the fall before the result and watch the body keep falling for about two seconds
+- **AND** the final standings then appear and the lobby follows on the normal schedule
 
 #### Scenario: Late events and a rematch
 

@@ -56,6 +56,26 @@ Use one horizontal strip with a 72 m wide extension at each end of the north-sou
 
 Check both eye and torso visibility at candidate spawns. Reject occupied points and enemies within 10 m. Prefer the team side, distance from opponents and a different location after death. Align forward movement with the gap between barriers.
 
+### Keep movement and exertion authoritative
+
+Jumping gives the server-side player a vertical velocity: 4.6 m/s upward under 12 m/s² gravity, about 0.9 m high and 0.77 s in the air. Horizontal collision is unchanged, so cover, walls and the boundary stay solid and a jump never climbs onto an object. A jump press from crouch or prone stands the player first. The client starts the same arc immediately. While airborne it ignores vertical corrections and lands locally if the server reports the player on the ground for more than half a second.
+
+Heart rate is a private 0 to 1 server value for each participant. It rises while sprinting (full in about ten seconds), jumps and wounds, and falls while walking, standing, crouched and prone, with prone fastest (calm again in about eight seconds). Aim sway is the old baseline times a factor from 0.5 at rest to 3 at full exertion, plus a small pulse locked to the heartbeat. A raised rate also lengthens settling after the scope comes up, and breath hold steadies but does not erase it. Airborne aim is doubly unsteady. The beat count is sent with the owner's snapshot so audio and the pulse agree. Opponents never receive it. There is no meter, number or bar.
+
+### Resolve eliminations the moment the shot lands
+
+Waiting for the next periodic snapshot made kills feel late. The server now sends a private `down` event from damage resolution to the victim and to every participant who could see the victim just before the hit, carrying life, position, facing, stance, velocity and bullet direction. Periodic state also runs at the simulation rate of 30 Hz. Clients stop drawing the live figure for that life immediately and ignore stale poses.
+
+Each client turns the event into a cosmetic verlet ragdoll of the ghillie body: fourteen joints, distance constraints, terrain, block and boundary collision, and friction low enough to slide down the central hill. The simulation differs slightly between clients and never affects hits. It rests after a few seconds, then sinks away. The victim's camera follows the head joint of their own ragdoll for half a second and then fades to black. It never turns toward or shows the shooter. The respawn delay drops from 2.2 s to 1.6 s. Rifle muzzle velocity rises from 165 to 210 m/s and the wind factor from 7 to 8, which shortens long flights while keeping drop and drift readable. The server and the scoped correction aid share both numbers.
+
+### Animate weapons from authoritative timers
+
+The owner's snapshot carries the remaining reload time and its length, the remaining bolt cycle, rifle and pistol cartridges, heart rate and beat count. The client derives animation phases from these and eases toward them, so the magazine is replaced and the bolt is closed exactly when the server accepts the next action. Remote poses include the bolt timer so other soldiers visibly cycle the rifle.
+
+The rifle reload lifts the rifle, brings the left hand to the box magazine, withdraws it, brings a full one in, seats it and lowers the rifle. The cycle after a shot moves the right hand from the grip to the bolt, lifts the handle, draws it back while a spent case ejects, pushes it forward, locks it and returns. The sprint carry lowers and angles the rifle and swings it with stride. While aiming and moving, the lens, housing and reticle shift by the same offset as the weapon, so the optic moves with the rifle and the aim point does not change.
+
+Magazines show the rear faces of the brass in an open back. Cartridges disappear as they are used, but an exact count is not a requirement.
+
 ### Package one game
 
 Build the SPA into the C# host and include the assets and licence notices in the container. Publish the game image from the repository workflow and deploy that image to the `ghostprotocol` namespace. Start with one match authority per room; distributing live matches across replicas is outside this change.

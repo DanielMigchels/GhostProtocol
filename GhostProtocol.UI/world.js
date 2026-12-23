@@ -20,12 +20,12 @@ export const inside = (map, x, z, r = 0) =>
   Math.abs(z) <= map.depth - r &&
   (Math.abs(z) <= 50 - r || Math.abs(x) <= 36 - r);
 export const vec = (p) => new T.Vector3(p.x, p.y, p.z);
-const cube = new T.BoxGeometry(),
+export const cube = new T.BoxGeometry(),
   ball = new T.IcosahedronGeometry(0.5, 1);
-const tube = new T.CylinderGeometry(0.5, 0.5, 1, 12);
+export const tube = new T.CylinderGeometry(0.5, 0.5, 1, 12);
 const cone = new T.ConeGeometry(0.5, 1, 7);
 const materials = new Map();
-function paint(color) {
+export function paint(color) {
   if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.83 }));
   return materials.get(color);
 }
@@ -44,12 +44,12 @@ export function group(parent, x = 0, y = 0, z = 0) {
   parent.add(g);
   return g;
 }
-function random(seed) {
+export function random(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 
 // Batch repeated scenery and suit fibres into one draw per geometry.
-function batch(parent, geo, material, items) {
+export function batch(parent, geo, material, items) {
   const mesh = new T.InstancedMesh(geo, material, items.length);
   const transform = new T.Object3D();
   items.forEach(([x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0], i) => {
@@ -90,9 +90,10 @@ export function soldier() {
   part(chest, 0, 0.78, 0, 0.47, 0.5, 0.46, 0x55523c, ball);
   part(chest, 0, 0.78, -0.19, 0.29, 0.17, 0.16, 0x171d19, ball);
   part(chest, 0, 0.35, 0.18, 0.45, 0.64, 0.26, 0x454431);
+  const rarm = group(chest);
   for (const s of [-1, 1]) {
-    part(chest, s * 0.3, 0.43, -0.22, 0.21, 0.24, 0.69, 0x494a34, ball, 0.42);
-    part(chest, s * 0.28, 0.39, -0.49, 0.17, 0.18, 0.27, 0x242920, ball);
+    part(s > 0 ? rarm : chest, s * 0.3, 0.43, -0.22, 0.21, 0.24, 0.69, 0x494a34, ball, 0.42);
+    part(s > 0 ? rarm : chest, s * 0.28, 0.39, -0.49, 0.17, 0.18, 0.27, 0x242920, ball);
   }
   const rifle = group(chest, 0.16, 0.58, -0.53);
   part(rifle, 0, 0, 0, 0.1, 0.13, 0.88, 0x523824);
@@ -136,185 +137,21 @@ export function soldier() {
     gear.position.y = o.eyeHeight < 0.8 ? -0.045 : 0;
     legs[0].rotation.x = Math.sin(time * 11) * Math.min(0.65, o.speed * 0.09);
     legs[1].rotation.x = -legs[0].rotation.x;
+    if (o.air) {
+      legs[0].rotation.x = -0.7;
+      legs[1].rotation.x = 0.3;
+    }
+    // Draw the rifle hand back to the bolt and push it forward again.
+    const c = o.pistol || !o.bolt ? 0 : 1 - o.bolt / 0.92;
+    const work = c > 0.18 && c < 0.78 ? Math.sin(((c - 0.18) / 0.6) * Math.PI) : 0;
+    rarm.position.set(-0.07 * work, 0.05 * work, 0.2 * work);
+    rarm.rotation.z = 0.2 * work;
     suit.rotation.y = -o.yaw;
   };
   return suit;
 }
 
-export function weapon() {
-  const root = new T.Group(),
-    rifle = group(root),
-    pistol = group(root);
-  const steel = 0x282c2a,
-    wood = 0x74412a;
-  const barrel = (x, y, z, r, l, color) => part(rifle, x, y, z, r, l, r, color, tube, Math.PI / 2);
-  const walnut = paint(wood);
-  walnut.map = surface(random(94));
-  walnut.map.repeat.set(0.45, 5);
-  part(rifle, 0, -0.067, -0.49, 0.102, 0.125, 0.74, wood);
-  part(rifle, 0, -0.055, -0.12, 0.13, 0.18, 0.38, wood, ball, -0.25);
-  barrel(0, 0, -0.58, 0.066, 0.73, steel);
-  barrel(0, 0, -0.97, 0.041, 0.52, steel);
-  for (const z of [-0.67, -0.42]) {
-    part(rifle, 0, 0.045, z, 0.058, 0.09, 0.05, steel);
-    barrel(0, 0.105, z, 0.114, 0.039, 0x171b18);
-  }
-  barrel(0, 0.105, -0.54, 0.089, 0.49, steel);
-  barrel(0, 0.105, -0.78, 0.143, 0.151, 0x181e1b);
-  barrel(0, 0.105, -0.31, 0.129, 0.115, 0x242725);
-  barrel(0, 0.105, -0.252, 0.105, 0.006, 0x17292d);
-  barrel(0, 0.105, -0.247, 0.08, 0.005, 0x374c47);
-  for (let j = 0; j < 6; j++) barrel(0, 0.105, -0.28 - j * 0.011, 0.133, 0.004, 0x101210);
-  part(rifle, 0, 0.165, -0.54, 0.059, 0.058, 0.059, steel, tube);
-  part(rifle, 0.061, 0.105, -0.54, 0.061, 0.058, 0.061, steel, tube, 0, 0, Math.PI / 2);
-  const bolt = group(rifle, 0.04, 0, -0.35);
-  part(bolt, 0.042, -0.01, 0, 0.1, 0.018, 0.018, 0x898573, cube, 0, 0, -0.25);
-  part(bolt, 0.1, -0.028, 0, 0.048, 0.048, 0.048, steel, ball);
-  for (let i = 0; i < 11; i++) {
-    part(
-      rifle,
-      0,
-      -0.022,
-      -0.7 - i * 0.019,
-      0.111,
-      0.119,
-      0.012,
-      i % 3 === 0 ? 0x515037 : 0x686346,
-      cube,
-      i * 0.01,
-      0,
-      i * 0.14
-    );
-  }
-  const arm = (g, s, x, y, z) => {
-    part(g, x + s * 0.08, y - 0.092, z + 0.28, 0.16, 0.175, 0.63, 0x505538, ball, -0.33, -s * 0.3);
-    part(g, x, y, z, 0.135, 0.16, 0.2, 0x2d3026, ball);
-    const fibres = [],
-      rand = random(32);
-    for (let i = 0; i < 120; i++) {
-      const k = rand(),
-        a = rand() * 6.28;
-      fibres.push([
-        x + s * k * 0.13 + 0.068 * Math.sin(a),
-        y - 0.2 * k + 0.078 * Math.cos(a),
-        z + k * 0.5,
-        0.037,
-        0.074,
-        0.032,
-        i % 2 ? 0x474c30 : 0x686444,
-        rand(),
-        rand(),
-        rand()
-      ]);
-    }
-    batch(g, cube, paint(0xffffff), fibres);
-  };
-  arm(rifle, -1, -0.091, -0.13, -0.685);
-  const wound = part(rifle, -0.154, -0.145, -0.52, 0.071, 0.036, 0.1, 0x762d21, ball);
-  const grip = group(rifle);
-  arm(grip, 1, 0.035, -0.13, -0.26);
-  const gunmetal = 0x494e50,
-    black = 0x14181a,
-    edge = 0x88887a;
-  barrel(0, 0, -0.285, 0.069, 0.122, gunmetal);
-  for (const z of [-0.233, -0.311, -0.339, -0.36]) barrel(0, 0, z, 0.071, 0.004, edge);
-  for (const side of [-1, 1]) {
-    part(rifle, side * 0.047, -0.016, -0.315, 0.011, 0.026, 0.235, steel);
-    for (let i = 0; i < 4; i++)
-      part(rifle, side * 0.048, 0.003, -0.25 - i * 0.035, 0.009, 0.006, 0.009, edge, tube);
-  }
-  const slide = group(pistol);
-  part(slide, 0, 0.012, -0.493, 0.079, 0.052, 0.287, gunmetal);
-  part(slide, 0, 0.04, -0.493, 0.061, 0.011, 0.283, steel);
-  part(slide, 0, 0.012, -0.347, 0.055, 0.042, 0.008, black);
-  part(slide, 0, 0.012, -0.342, 0.025, 0.005, 0.004, edge);
-  part(slide, 0, 0.044, -0.51, 0.047, 0.005, 0.067, 0x878575);
-  part(slide, 0, 0.055, -0.61, 0.011, 0.021, 0.017, black);
-  part(slide, 0, 0.059, -0.601, 0.007, 0.007, 0.002, 0xff7949);
-  for (const s of [-1, 1]) {
-    part(slide, 0.022 * s, 0.055, -0.379, 0.02, 0.021, 0.029, black);
-    part(slide, 0.02 * s, 0.057, -0.363, 0.007, 0.007, 0.003, 0xe3eac0);
-    for (let j = 0; j < 12; j++) {
-      const z = -0.366 - (j > 6 ? 0.131 : 0) - j * 0.01;
-      part(slide, 0.04 * s, 0.012, z, 0.004, 0.046, 0.005, black, cube, -0.22);
-    }
-  }
-  part(pistol, 0, -0.031, -0.492, 0.077, 0.033, 0.274, 0x4e5141);
-  part(pistol, 0, -0.119, -0.409, 0.078, 0.17, 0.096, steel, cube, -0.15);
-  part(pistol, 0, -0.203, -0.396, 0.088, 0.016, 0.107, black);
-  part(pistol, 0, -0.077, -0.522, 0.021, 0.071, 0.013, black, cube, -0.3);
-  part(pistol, 0, -0.105, -0.489, 0.021, 0.012, 0.094, black);
-  part(pistol, 0, -0.068, -0.48, 0.012, 0.052, 0.013, gunmetal, cube, 0.18);
-  part(pistol, -0.042, -0.03, -0.435, 0.01, 0.014, 0.068, black);
-  part(pistol, -0.043, -0.052, -0.444, 0.011, 0.016, 0.016, edge, tube, 0, 0, Math.PI / 2);
-  for (let j = 0; j < 5; j++) part(pistol, 0, -0.05, -0.559 - j * 0.014, 0.069, 0.01, 0.009, black);
-  arm(pistol, 1, 0.06, -0.141, -0.431);
-  for (let i = 0; i < 3; i++)
-    part(pistol, -0.018, -0.118 - i * 0.027, -0.451, 0.094, 0.039, 0.067, 0x444534, ball);
-
-  // Recess the brass cases in a window on the left side of each magazine.
-  function magazine(parent, x, y, z, count, pitch, length) {
-    const mag = group(parent, x, y, z);
-    part(mag, 0.018, 0, 0, 0.044, count * pitch + 0.02, length + 0.014, gunmetal);
-    part(mag, -0.005, 0, 0, 0.005, count * pitch, length, black);
-    for (const sign of [-1, 1]) {
-      part(mag, -0.009, (sign * (count * pitch + 0.013)) / 2, 0, 0.012, 0.009, length + 0.014, steel);
-      part(mag, -0.009, 0, (sign * (length + 0.006)) / 2, 0.015, count * pitch, 0.006, steel);
-    }
-    const cases = [];
-    for (let i = 0; i < count; i++) {
-      const round = group(mag, -0.011, (count / 2 - i - 0.5) * pitch, 0);
-      const diameter = pitch * 0.79;
-      part(round, 0, 0, 0, diameter, length * 0.83, diameter, 0xeac368, tube, Math.PI / 2);
-      part(
-        round,
-        0,
-        0,
-        -length * 0.44,
-        diameter * 0.72,
-        length * 0.17,
-        diameter * 0.72,
-        0xbd6a3a,
-        tube,
-        Math.PI / 2
-      );
-      part(round, 0, 0, length * 0.43, diameter * 1.05, 0.004, diameter * 1.05, 0xffd986, tube, Math.PI / 2);
-      cases.push(round);
-    }
-    return (remaining, drop) => {
-      mag.position.y = y - drop * 0.08;
-      cases.forEach((round, i) => (round.visible = i < remaining));
-    };
-  }
-  const rifleMag = magazine(rifle, -0.057, -0.08, -0.477, 5, 0.021, 0.127);
-  const pistolMag = magazine(pistol, -0.045, -0.124, -0.39, 10, 0.013, 0.077);
-  root.update = (swap, ads, walk, bob, kick, reload, prone, self) => {
-    wound.visible = self.wounded;
-    rifleMag(self.rifle, self.pistol ? 0 : reload);
-    pistolMag(self.sidearm, self.pistol ? reload : 0);
-    slide.position.z = (self.sidearm === 0 ? 1 : kick ** 4) * 0.044;
-    const shoulder = ads * (1 - swap);
-    rifle.position.set(
-      0.213 * (1 - shoulder) - 0.49 * swap,
-      -0.174 + 0.015 * shoulder - 0.09 * swap - 0.08 * reload - 0.02 * prone,
-      -0.185 + 0.19 * shoulder
-    );
-    rifle.rotation.set(
-      0.13 * kick - 0.35 * swap - 0.49 * reload,
-      0.095 * (1 - shoulder) - 0.35 * swap,
-      0.12 * swap - 0.37 * reload - 0.08 * (1 - shoulder)
-    );
-    bolt.position.z = -0.35 + kick * 0.072;
-    pistol.position.set(0.21 * (1 - ads), -0.6 + swap * 0.49 + ads * 0.05 - 0.06 * reload, -0.185);
-    pistol.rotation.set(0.16 * kick, 0.1 * (1 - ads), -0.25 * reload - 0.1 * (1 - ads));
-    pistol.visible = swap > 0.01;
-    grip.visible = swap < 0.25;
-    root.position.set(walk * 0.009, bob * 0.011, kick * 0.04);
-  };
-  return root;
-}
-
-function surface(rand) {
+export function surface(rand) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');

@@ -16,6 +16,8 @@ const teams = ['Alpha', 'Bravo'];
 const audio = new Sound();
 const prefs = ['fov', 'sensitivity', 'volume', 'low', 'reduced', 'contrast', 'captions'];
 const keys = new Set();
+// Keep the last moments of the round on screen when it ends on a kill the player saw.
+const FINALE = 2000;
 let view,
   maps,
   ws,
@@ -25,11 +27,17 @@ let view,
   rules,
   page = 'home',
   playing = false,
+  finale = false,
+  finaleInput,
+  scoreTimer,
+  lastDown = -Infinity,
   active = false;
 let yaw = 0,
   pitch = 0,
   stance = 0,
   aim = false,
+  dying = false,
+  lastBeat,
   latency = 0,
   pingTime,
   roomId,
@@ -63,8 +71,11 @@ function show(id) {
   $('menu').hidden = !id;
   if (id) {
     playing = false;
+    finale = false;
+    clearTimeout(scoreTimer);
     state = null;
     release();
+    view?.reset();
     $('hud').hidden = $('score').hidden = $('pause').hidden = true;
     audio.weather(0);
   }
@@ -225,14 +236,14 @@ function score(data, final = false) {
       ? `Alpha ${data.tickets[0]} : ${data.tickets[1]} Bravo`
       : 'Standings';
   $('scores').replaceChildren();
-  const line = (name, side, stats) => {
-    const row = element('div', '', 'person');
+  const line = (name, side, stats, mine = false) => {
+    const row = element('div', '', mine ? 'person me' : 'person');
     row.append(element('span', name), element('span', side), element('strong', stats));
     $('scores').append(row);
   };
   line('Callsign', tdm ? 'Team' : '', 'Kills / Deaths');
   for (const p of [...data.players].sort((a, b) => b.kills - a.kills))
-    line(p.name, tdm ? teams[p.team] : '', `${p.kills} / ${p.deaths}`);
+    line(p.name, tdm ? teams[p.team] : '', `${p.kills} / ${p.deaths}`, p.id === me);
 }
 function snapshot(msg) {
   if (!playing) return;
@@ -243,11 +254,14 @@ function snapshot(msg) {
     pitch = s.pitch;
     stance = 0;
     aim = false;
+    dying = false;
     keys.clear();
   }
   state = msg;
   view.snapshot(state, spawn);
-  $('black').hidden = s.alive;
+  $('black').classList.toggle('on', !s.alive);
+  if (s.alive && lastBeat !== undefined && s.beat !== lastBeat) audio.heartbeat(s.heart);
+  lastBeat = s.beat;
   audio.weather(msg.rain);
   if (keys.has('Tab')) score(msg);
 }
@@ -285,6 +299,14 @@ function receive(msg) {
       rules = msg.rules;
       show('');
       playing = true;
+      finale = false;
+      clearTimeout(scoreTimer);
+      $('score').hidden = true;
+      dying = false;
+      lastBeat = undefined;
+      view.reset();
+      view.ballistics(msg.speed, msg.push);
+      $('black').classList.remove('on');
       $('options').close();
       $('hud').hidden = false;
       document.activeElement.blur();
@@ -295,6 +317,16 @@ function receive(msg) {
     case 'state':
       snapshot(msg);
       break;
+    case 'down': {
+      const own = msg.id === me;
+      lastDown = performance.now();
+      view.fall(msg, own);
+      if (own) dying = true;
+      if (state) state.seen = state.seen.filter((p) => p.id !== msg.id);
+      audio.thud(vec(msg.position).distanceTo(view.position));
+      describe(own ? 'Eliminated' : 'Target down');
+      break;
+    }
     case 'shot':
       if (msg.own) view.kick = 1;
       audio.shot(msg);
@@ -310,14 +342,28 @@ function receive(msg) {
     case 'minute':
       audio.minute();
       break;
-    case 'results':
+    case 'results': {
+      // The winning kill arrives just before the result; let the body fall before the scoreboard covers it.
+      const witnessed = playing && state && performance.now() - lastDown < 500;
+      finaleInput = { ...input(), forward: 0, right: 0, sprint: false, hold: false, aid: false };
       playing = false;
+      finale = !!state;
       release();
-      $('pause').hidden = $('hud').hidden = true;
-      $('score').hidden = false;
-      score(msg, true);
+      $('pause').hidden = true;
+      $('black').classList.remove('on');
       audio.weather(0);
+      clearTimeout(scoreTimer);
+      scoreTimer = setTimeout(
+        () => {
+          finaleInput.aim = false;
+          $('hud').hidden = true;
+          $('score').hidden = false;
+          score(msg, true);
+        },
+        witnessed ? FINALE : 0
+      );
       break;
+    }
   }
 }
 function ping() {
@@ -513,6 +559,11 @@ function bind(callsigns) {
     if (e.code === 'KeyC') stance = stance === 1 ? 0 : 1;
     if (e.code === 'KeyZ') stance = stance === 2 ? 0 : 2;
     if (e.code === 'ShiftLeft' && !aim) stance = 0;
+    if (e.code === 'Space') {
+      stance = 0;
+      if (state?.self.alive && !dying && view.jump()) controls('jump');
+      return;
+    }
     controls(e.code === 'KeyR' ? 'reload' : e.code === 'KeyQ' ? 'switch' : 'input');
   });
   document.addEventListener('keyup', (e) => {
@@ -524,11 +575,15 @@ function bind(callsigns) {
 }
 function frame(time) {
   requestAnimationFrame(frame);
-  if (!playing && time - frameTime < (page === 'home' ? 32 : 100)) return;
+  if (!playing && !finale && time - frameTime < (page === 'home' ? 32 : 100)) return;
   const dt = clamp((time - frameTime) * 0.001, 0, 0.2);
   frameTime = time;
-  if (playing) {
-    if (state?.self.alive) view.draw(dt, state, input(), rules, me);
+  if (playing || finale) {
+    if (!state) return;
+    // After the round ends, keep simulating bodies from a frozen, input-free viewpoint.
+    const controls = playing ? input() : finaleInput;
+    if (state.self.alive && !dying) view.draw(dt, state, controls, rules, me);
+    else view.dead(dt, state, controls, me);
   } else if (page) view.menu(time * 0.001, lobby?.players.length ?? 1);
 }
 async function boot() {

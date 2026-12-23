@@ -1,6 +1,6 @@
 # Ghost Protocol
 
-A fast-paced, sniper-only multiplayer FPS for desktop browsers. Jump into Team Deathmatch or Free for All, get into a firefight within seconds and respawn quickly. Everyone wears the same ghillie suit and carries the same scoped hunting rifle.
+A fast-paced, sniper-only multiplayer FPS for desktop browsers. Jump into Free for All (the default) or Team Deathmatch, get into a firefight within seconds and respawn quickly. Everyone wears the same ghillie suit and carries the same scoped hunting rifle.
 
 The look is gritty and almost apocalyptic. The controls are quick and responsive. You can play aggressively, take quick shots on the move or settle in for a long-range duel.
 
@@ -14,8 +14,8 @@ Keep the physical presence of a third-person game: look down to see muddy sleeve
 
 1. **Spawn ready.** Rifle in hand, with cover and a short route straight into the action.
 2. **Take the shot.** Snap into the scope for a quick shot or hold your aim for a more precise one.
-3. **Keep moving.** The bolt cycles automatically after each shot. Keep aiming for a follow-up or sprint to another angle.
-4. **Respawn fast.** When you die, get back into the match within seconds. No long death animation or run back across an empty map.
+3. **Keep moving.** After each shot your hand works the bolt, and you can stay aimed or move while it cycles. Keep aiming for a follow-up or sprint to another angle.
+4. **Respawn fast.** A hit registers at once and the victim drops as a ragdoll, tumbling down steep ground. Your view follows your body briefly, then you are back in the match within seconds. No long death animation or run back across an empty map.
 
 ## One kit, no upgrades
 
@@ -23,13 +23,15 @@ Keep the physical presence of a third-person game: look down to see muddy sleeve
 
 **Looking through the glass.** The rifle comes smoothly to the shoulder. The image inside the lens sharpens and magnifies as the eye lines up. Outside the scope, the world stays at normal scale, softly blurred, never blacked out. You can catch movement at the edge of the screen, but you have to lower the rifle to make sense of it.
 
-**Movement.** Walk, sprint, crouch and go prone. You can aim straight out of a sprint. A little scope sway settles naturally, or you can hold your breath to steady it sooner. No stamina bar.
+**Movement.** Walk, sprint, jump, crouch and go prone. You can aim straight out of a sprint, and the rifle is carried low across the body and swings with your stride while you run. Jumping is a short hop; it does not climb cover. A little scope sway settles naturally, or you can hold your breath to steady it sooner. No stamina bar.
+
+**Heartbeat.** Sprinting, jumping and wounds raise your heart rate, so the sight wanders more and takes longer to settle. Stay low and still and the pulse fades and aim steadies, fastest when prone. You hear your own heartbeat, quickening with the rate; there is no meter, and nobody else hears it.
 
 **Backup pistol.** Enabled by default; hosts can opt into rifle-only play. Scroll or press Q to lower the rifle to the left while the right hand draws the handgun. Keep both in view. No other primaries, explosives, perks or unlocks.
 
 ## Almost no HUD
 
-Read the remaining rounds through windows in the magazines, not a HUD counter. The reticle belongs to the optic, with the rifle and bolt visible underneath. No hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed or directional damage arrows.
+Read the remaining rounds from the rifle, not a HUD counter. Each magazine is open at the back so the bases of the brass cartridges show, though you cannot always count them. The reticle belongs to the optic, with the rifle and bolt visible underneath. No hip-fire crosshair, minimap, compass ribbon, enemy tags, hit markers, kill feed, directional damage arrows or heart-rate meter.
 
 | What you need to know | How the game tells you |
 | --- | --- |
@@ -63,10 +65,10 @@ Grass conceals; concrete stops rounds. Keep concealment consistent across draw d
 
 ## Matches and respawns
 
+- **Free for All (default):** No teams or friendly symbols. First player to 20 kills wins.
 - **Team Deathmatch:** Two teams start with 50 tickets each. Every death costs that team one ticket. The first team to reach zero loses. After 10 minutes, the team with more tickets wins; equal tickets mean a draw.
-- **Free for All:** No teams or friendly symbols. First player to 20 kills wins.
 
-On death, cut briefly to black and respawn outside enemy sightlines, close to the action. No killer outline, replay or free camera. The round ends with a scoreboard and a return to the same lobby.
+On death the player collapses as a ragdoll carrying their momentum and the force of the hit, sliding down steep ground, and only players who could see them before the hit see the fall. Your own view follows your body briefly, never turns toward the shooter, and fades to black before you respawn outside enemy sightlines, close to the action. No killer outline, replay or free camera. The round ends with a scoreboard and a return to the same lobby. If you saw the winning kill, the body finishes falling for a couple of seconds before the scoreboard appears.
 
 ## From browser to match
 

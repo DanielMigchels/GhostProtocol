@@ -6,7 +6,7 @@ static void Check(bool ok, string reason)
 }
 var a = new Player("First");
 var b = new Player("Second") { Team = 1 };
-var room = new Room("Test", a, "", new Random(14));
+var room = new Room("Test", a, "", new Random(14)) { Rules = new("tdm") };
 room.Players.Add(b);
 room.Start();
 a.Team = b.Team;
@@ -124,7 +124,7 @@ foreach (var (name, map) in Arena.All)
     duelists.Start();
     Check(duelists.Players.All(p => p.Alive && !duelists.Players.Any(o => duelists.Visible(p, o))),
         $"{name}: full lobby cannot spawn safely");
-    duelists.Rules = new(Layout: name);
+    duelists.Rules = new("tdm", name);
     for (int i = 0; i < duelists.Players.Count; i++) duelists.Players[i].Team = i % 2;
     duelists.Start();
     Check(duelists.Players.All(p => p.Alive && (p.Position.Z > 0) == (p.Team == 0) &&
@@ -140,6 +140,102 @@ foreach (var (name, map) in Arena.All)
     }
 }
 var west = Arena.All["west"];
+Check(new Rules().Mode == "ffa" && new Rules().Pistol, "New rooms default to Free for All with the pistol");
+
+// Jumping rises under gravity, lands, ignores a second press and never crosses walls.
+var hop = new Room("Hop", new Player("Jumper"), "", new Random(3)) { Rules = new("ffa", "west") };
+hop.Players.Add(new Player("Other"));
+hop.Start();
+var jumper = hop.Players[0];
+Command Press(string type, Player p, int stance = 0) =>
+    new(type, null, null, null, null, null, null, 0, p.Life, 0, 0, 0, 0, false, false, false, stance);
+jumper.Position = Arena.Feet(-72, 0);
+hop.Input(jumper, Press("jump", jumper, 2));
+Check(jumper.Air && jumper.EyeHeight > 1.6f, "A jump from prone should stand the player");
+float apex = 0;
+for (int i = 0; i < 6; i++) hop.Tick(1f / 30);
+float climbing = jumper.VerticalSpeed;
+hop.Input(jumper, Press("jump", jumper));
+Check(jumper.VerticalSpeed == climbing, "Double jump");
+for (int i = 0; i < 54; i++)
+{
+    hop.Tick(1f / 30);
+    apex = Math.Max(apex, jumper.Position.Y - Arena.Ground(jumper.Position.X, jumper.Position.Z));
+}
+Check(apex is > .75f and < 1.05f, $"Jump height {apex}");
+Check(!jumper.Air && jumper.Position.Y == Arena.Ground(jumper.Position.X, jumper.Position.Z), "Jump must land on the terrain");
+var shelter = west.Spawns.First(v => v.Z > 0);
+jumper.Position = shelter;
+jumper.Yaw = 0;
+hop.Input(jumper, Press("jump", jumper));
+for (int i = 0; i < 60; i++)
+{
+    jumper.Forward = 1;
+    jumper.LastInput = hop.Time;
+    hop.Tick(1f / 30);
+}
+Check(jumper.Position.Z > shelter.Z - 4, "Jumping crossed a wall");
+
+// Exertion rises with sprinting, falls fastest when prone and scales rifle sway.
+var runner2 = new Player("Runner") { Heart = .2f, EyeHeight = 1.65f, Sprint = true, Speed = 8.8f };
+int beats = runner2.Beat;
+for (int i = 0; i < 30 * 11; i++) runner2.Exert(1f / 30);
+Check(runner2.Heart > .95f && runner2.Beat - beats > 20, "Sprinting should exhaust the player");
+float Wobble(Player p) { p.Aiming = true; p.AimStart = 0; return Enumerable.Range(0, 300).Max(i => Math.Abs(p.Sway(20 + i * .01))); }
+float tired = Wobble(runner2);
+runner2.Sprint = false;
+runner2.Speed = 0;
+runner2.EyeHeight = .51f;
+for (int i = 0; i < 30 * 9; i++) runner2.Exert(1f / 30);
+Check(runner2.Heart < .1f, "Lying still should calm the heart");
+float calm = Wobble(runner2);
+Check(tired > calm * 4 && calm < .0016f, $"Sway should follow exertion ({tired} vs {calm})");
+runner2.Pistol = true;
+Check(runner2.Sway(5) == 0, "Pistol is unaffected by exertion");
+
+// Eliminations are announced at once, and only to those who could see them.
+var shooter = new Player("Shooter");
+var victim = new Player("Victim");
+var watcher = new Player("Watcher");
+var hidden = new Player("Hidden");
+var heard = new Dictionary<string, List<string>>();
+foreach (var p in new[] { shooter, victim, watcher, hidden })
+{
+    heard[p.Name] = [];
+    var name = p.Name;
+    p.Send = m => heard[name].Add(System.Text.Json.JsonSerializer.Serialize(m));
+}
+var arena = new Room("Witness", shooter, "", new Random(11)) { Rules = new("ffa", "middle") };
+arena.Players.AddRange([victim, watcher, hidden]);
+arena.Start();
+shooter.Position = Arena.Feet(0, -27);
+victim.Position = Arena.Feet(0, -31);
+watcher.Position = Arena.Feet(-4, -28);
+hidden.Position = Arena.Feet(0, 30);
+Check(arena.Visible(watcher, victim), "Witness should see the victim");
+Check(!arena.Visible(hidden, victim), "Hidden participant should not see the victim");
+foreach (var list in heard.Values) list.Clear();
+arena.Damage(shooter, victim, 100, -Vector3.UnitZ);
+Check(heard["Victim"].Concat(heard["Shooter"]).Concat(heard["Watcher"]).Count(m => m.Contains("\"type\":\"down\"")) == 3
+    && !heard["Hidden"].Any(m => m.Contains("\"down\"")), "Elimination reached the wrong participants");
+Check(heard["Watcher"].Any(m => m.Contains("\"direction\"") && m.Contains($"\"id\":\"{victim.Id}\"")), "Down event details");
+arena.Players.ForEach(p => p.BoltUntil = 0);
+shooter.Rifle = 5;
+shooter.Pistol = false;
+shooter.NextShot = 0;
+arena.Fire(shooter);
+Check(shooter.BoltUntil > arena.Time + .9, "Rifle shots start a bolt cycle");
+// A winning kill reaches witnesses as a fall before the result, so their clients can still show it.
+arena.Start();
+shooter.Position = Arena.Feet(0, -27);
+victim.Position = Arena.Feet(0, -31);
+watcher.Position = Arena.Feet(-4, -28);
+shooter.Kills = 19;
+foreach (var list in heard.Values) list.Clear();
+arena.Damage(shooter, victim, 100, -Vector3.UnitZ);
+int fall = heard["Watcher"].FindIndex(m => m.Contains("\"type\":\"down\""));
+int final = heard["Watcher"].FindIndex(m => m.Contains("\"type\":\"results\""));
+Check(arena.Phase == "results" && fall >= 0 && final > fall, "Winning kill must reach witnesses before the result");
 Check(west.Clear(-72, 0) && !west.Clear(-82, 19), "West hall interior or walls invalid");
 Check(west.Sight(new(-72, 1, -23), new(-72, 1, 23)), "Open doors should not block shots");
 Check(!west.Sight(new(-72, 1, 0), new(-72, 10, 0)), "West hall roof must stop shots");

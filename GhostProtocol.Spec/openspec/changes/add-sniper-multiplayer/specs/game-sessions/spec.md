@@ -44,6 +44,11 @@ The lobby SHALL display both modes as vertically stacked buttons, with one highl
 - **WHEN** the host selects Free for All
 - **THEN** every client sees Free for All highlighted instead of Team Deathmatch and guests cannot edit the mode
 
+#### Scenario: New room
+
+- **WHEN** a host opens a new lobby
+- **THEN** Free for All is highlighted until the host chooses another mode
+
 ### Requirement: Password-protected admission
 
 The host SHALL be able to protect a session with a password. The server SHALL admit players to a protected lobby only after validating their supplied password, without exposing the password in room data.

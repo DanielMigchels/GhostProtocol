@@ -178,7 +178,7 @@ sealed class Game : BackgroundService
                 room.Lobby();
                 return;
             }
-            if (cmd.Type is "input" or "fire" or "reload" or "switch")
+            if (cmd.Type is "input" or "fire" or "reload" or "switch" or "jump")
             {
                 room.Input(player, cmd);
                 return;
@@ -231,19 +231,17 @@ sealed class Game : BackgroundService
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1000d / 30));
         var watch = Stopwatch.StartNew();
-        bool snapshot = false;
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             lock (gate)
             {
                 double elapsed = watch.Elapsed.TotalSeconds;
                 watch.Restart();
-                snapshot = !snapshot;
                 foreach (var room in rooms.Values)
                 {
                     for (double remaining = elapsed; remaining > .000001; remaining -= 1d / 30)
                         room.Tick((float)Math.Min(remaining, 1d / 30));
-                    if (snapshot) room.Snapshot();
+                    room.Snapshot();
                 }
             }
         }

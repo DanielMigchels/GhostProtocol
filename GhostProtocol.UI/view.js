@@ -1,10 +1,14 @@
 import * as T from './vendor/three.module.js';
-import { world, ground, inside, soldier, weapon, vec, clamp } from './world.js';
+import { world, ground, inside, soldier, vec, clamp } from './world.js';
+import { weapon } from './weapon.js';
+import { Ragdolls } from './ragdoll.js';
 
 const $ = (id) => document.getElementById(id);
 const zero = new T.Vector3();
 const v = new T.Vector3();
 const lerp = T.MathUtils.lerp;
+const JUMP = 4.6,
+  GRAVITY = 12;
 
 export class View {
   constructor(maps) {
@@ -22,9 +26,17 @@ export class View {
     this.arms.add(this.gun, light, new T.HemisphereLight(0xfffae6, 0xb7a48b, 1.5));
     this.figures = [];
     this.impacts = [];
-    this.kick = this.ads = this.swap = this.distance = 0;
+    this.kick = this.ads = this.swap = this.distance = this.sprint = 0;
+    this.reloadLeft = this.boltLeft = this.reloadLength = this.dying = 0;
+    this.air = false;
+    this.vy = this.airTime = 0;
+    this.eye = 1.65;
+    this.muzzle = 210;
+    this.push = 8;
+    this.roll = 0.9;
     this.position = new T.Vector3();
     this.correction = new T.Vector3();
+    this.corpse = new T.Vector3();
     this.makeLens();
     this.resize();
     this.select('middle');
@@ -55,6 +67,7 @@ export class View {
           outer: { value: this.periphery.texture },
           inner: { value: this.lens.texture },
           size: { value: new T.Vector2() },
+          shift: { value: new T.Vector2() },
           lensOnly: { value: false }
         },
         depthTest: false,
@@ -62,11 +75,11 @@ export class View {
         vertexShader: `varying vec2 coord;
         void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
         fragmentShader: `varying vec2 coord;
-        uniform vec2 size;
+        uniform vec2 size,shift;
         uniform bool lensOnly;
         uniform sampler2D outer,inner;
         void main(){
-          vec2 p=(coord-.5)*size/(.72*min(size.x,size.y));
+          vec2 p=(coord*size-.5*size-shift)/(.72*min(size.x,size.y));
           if(lensOnly != (length(p)<.5)) discard;
           if(lensOnly) gl_FragColor=texture2D(inner,p+.5);
           else {
@@ -87,10 +100,12 @@ export class View {
     this.layout = layout;
     this.map = this.maps[layout];
     if (this.scene) {
+      this.ragdolls.dispose();
       this.figures.forEach((obj) => obj.removeFromParent());
       this.scene.dispose();
     }
     this.scene = world(this.map);
+    this.ragdolls = new Ragdolls(this.scene, this.map);
     this.figures.forEach((obj) => this.scene.add(obj));
     this.impacts = [];
     this.renderer.shadowMap.needsUpdate = true;
@@ -122,17 +137,59 @@ export class View {
   }
 
   snapshot(state, spawn) {
-    const target = vec(state.self.position);
+    const self = state.self,
+      target = vec(self.position);
+    this.reloadLeft = self.reload;
+    this.reloadLength = self.reloadLength;
+    this.boltLeft = self.bolt;
     if (spawn || this.position.distanceTo(target) > 2.5) {
       this.position.copy(target);
       this.correction.copy(zero);
-      this.ads = this.kick = this.swap = 0;
+      this.ads = this.kick = this.swap = this.sprint = 0;
+      this.air = false;
+      this.vy = 0;
+      this.eye = self.eyeHeight;
     } else {
       this.correction.subVectors(target, this.position);
+      this.correction.y = 0;
+    }
+    if (spawn) {
+      this.dying = 0;
+      this.ragdolls.hide(this.ownId, false);
     }
   }
 
-  predict(dt, input) {
+  ballistics(speed, push) {
+    this.muzzle = speed;
+    this.push = push;
+  }
+
+  reset() {
+    this.ragdolls.clear();
+    this.dying = 0;
+    this.air = false;
+    this.vy = 0;
+  }
+
+  jump() {
+    if (this.air) return false;
+    this.air = true;
+    this.vy = JUMP;
+    this.airTime = 0;
+    return true;
+  }
+
+  fall(event, own) {
+    this.ragdolls.add(event, own);
+    if (own) {
+      this.ownId = event.id;
+      this.dying = 0;
+      this.roll = Math.random() < 0.5 ? -0.9 : 0.9;
+      this.corpse.copy(this.camera.position);
+    }
+  }
+
+  predict(dt, input, self) {
     const { forward, right, sprint, stance, aim, yaw } = input;
     const speed = (stance === 2 ? 1.9 : stance === 1 ? 3.6 : sprint && !aim ? 8.8 : 5.6) * (aim ? 0.61 : 1);
     const scale = (speed * dt) / Math.max(1, Math.hypot(forward, right));
@@ -151,7 +208,18 @@ export class View {
     this.correction.multiplyScalar(1 - fraction);
     if (clear(x, p.z)) p.x = x;
     if (clear(p.x, z)) p.z = z;
-    p.y = ground(p.x, p.z);
+    const floor = ground(p.x, p.z);
+    if (this.air) {
+      this.airTime += dt;
+      this.vy -= GRAVITY * dt;
+      p.y += this.vy * dt;
+      // Land when we touch down, or when the server has already put us back on the ground.
+      if (p.y <= floor || (!self.air && this.airTime > 0.5)) {
+        p.y = floor;
+        this.air = false;
+        this.vy = 0;
+      }
+    } else p.y = floor;
     this.distance += Math.hypot(forward, right) * scale * 2;
   }
 
@@ -188,21 +256,34 @@ export class View {
     const cam = this.camera,
       r = this.renderer,
       self = state.self;
-    this.predict(Math.min(0.08, dt), input);
+    this.predict(Math.min(0.08, dt), input, self);
     const motion = $('reduced').checked ? 0.16 : 1;
     const move = Math.min(1, self.speed / 5) * motion;
     const bob = Math.sin(this.distance * 2) * move,
       walk = Math.cos(this.distance) * move;
     this.kick = Math.max(0, this.kick - dt * 3.6);
-    this.ads = clamp(this.ads + (input.aim ? 1 : -1) * dt * 7, 0, 1);
+    this.reloadLeft = Math.max(0, this.reloadLeft - dt);
+    this.boltLeft = Math.max(0, this.boltLeft - dt);
+    const reloading = this.reloadLeft > 0;
+    const running = input.sprint && !input.aim && self.speed > 4.5 && !self.air;
+    this.sprint = clamp(this.sprint + (running ? 1 : -1) * dt * 6, 0, 1);
+    // Lower the optic while the rifle is open for a new magazine.
+    this.ads = clamp(this.ads + (input.aim && !(reloading && !self.pistol) ? 1 : -1) * dt * 7, 0, 1);
     this.swap = clamp(this.swap + (self.pistol ? 1 : -1) * dt * 5, 0, 1);
+    this.eye += (self.eyeHeight - this.eye) * (1 - Math.exp(-dt * 16));
     const scoped = !self.pistol && this.ads >= 0.98;
+    const stride = Math.sin(this.distance * 2) * this.sprint * motion;
     cam.position.copy(this.position);
-    cam.position.y += self.eyeHeight;
-    cam.rotation.set(input.pitch + self.sway + this.kick * 0.022 * motion, -input.yaw, 0);
+    cam.position.y += this.eye + stride * 0.035;
+    cam.rotation.set(
+      input.pitch + self.sway + this.kick * 0.022 * motion + stride * 0.007,
+      -(input.yaw + self.swayX),
+      Math.cos(this.distance) * 0.014 * this.sprint * motion
+    );
     cam.fov = +$('fov').value - (self.pistol ? 10 : 4) * this.ads;
     cam.aspect = innerWidth / innerHeight;
     cam.updateProjectionMatrix();
+    this.ragdolls.update(dt);
     const team = state.players.find((p) => p.id === me)?.team;
     this.figures.forEach((m) => (m.visible = false));
     $('friendly').hidden = true;
@@ -232,9 +313,35 @@ export class View {
       return false;
     });
     this.scene.update(cam, state.time, state.wind, state.rain, state.visibility, false);
+    const progress = reloading ? clamp(1 - this.reloadLeft / this.reloadLength, 0.001, 1) : 0;
+    const cycle = this.boltLeft > 0 && !self.pistol ? clamp(1 - this.boltLeft / 0.92, 0, 1) : 1;
+    this.gun.update({
+      swap: this.swap,
+      ads: this.ads,
+      walk,
+      bob,
+      kick: this.kick * motion,
+      prone: input.stance === 2 ? 1 : 0,
+      sprint: this.sprint * Math.max(motion, 0.4),
+      wounded: self.wounded,
+      pistol: self.pistol,
+      rifle: self.rifle,
+      sidearm: self.sidearm,
+      reload: progress,
+      cycle,
+      dt
+    });
     $('scope').hidden = !scoped;
     $('point').hidden = true;
     if (scoped) {
+      // The optic rides on the rifle, so it follows the same sway as the gun model.
+      const scale = innerHeight * 1.4,
+        ratio = this.composite.material.uniforms.size.value.x / innerWidth;
+      const sx = this.gun.position.x * scale,
+        sy = -this.gun.position.y * scale;
+      this.composite.material.uniforms.shift.value.set(sx * ratio, -sy * ratio);
+      $('scope').style.setProperty('--sx', `${sx.toFixed(1)}px`);
+      $('scope').style.setProperty('--sy', `${sy.toFixed(1)}px`);
       r.setRenderTarget(this.periphery);
       r.clear();
       r.render(this.scene, cam);
@@ -254,22 +361,35 @@ export class View {
       r.render(this.scene, cam);
     }
     r.clearDepth();
-    this.gun.update(
-      this.swap,
-      this.ads,
-      walk,
-      bob,
-      this.kick * motion,
-      Math.min(1, self.reload * 4),
-      input.stance === 2 ? 1 : 0,
-      self
-    );
     r.render(this.arms, this.handCamera);
     if (scoped) {
       // Mask only the glass, leaving the receiver and bolt below the optic.
       this.composite.material.uniforms.lensOnly.value = true;
       r.render(this.composite, this.flat);
     }
+  }
+
+  // Follow the falling body after a kill: tilt, roll and tumble with the head.
+  dead(dt, state, input, me) {
+    const cam = this.camera,
+      r = this.renderer;
+    this.dying += dt;
+    this.ragdolls.update(dt);
+    this.figures.forEach((m) => (m.visible = false));
+    $('scope').hidden = $('point').hidden = $('friendly').hidden = true;
+    const head = this.ragdolls.headOf(me);
+    if (head) this.corpse.lerp(head, 1 - Math.exp(-dt * 24));
+    const k = clamp(this.dying / 0.5, 0, 1),
+      ease = k * k * (3 - 2 * k);
+    cam.position.copy(this.corpse);
+    cam.rotation.set(lerp(input.pitch, -0.55, ease), -input.yaw, this.roll * ease);
+    cam.fov = +$('fov').value;
+    cam.aspect = innerWidth / innerHeight;
+    cam.updateProjectionMatrix();
+    this.scene.update(cam, state.time, state.wind, state.rain, state.visibility, false);
+    r.setRenderTarget(null);
+    r.clear();
+    r.render(this.scene, cam);
   }
 
   aimPoint(state) {
@@ -291,12 +411,13 @@ export class View {
       )
         break;
     }
-    const k = 0.5 * (distance / 165) ** 2;
-    sample.x -= state.wind * 7 * k;
+    const k = 0.5 * (distance / this.muzzle) ** 2;
+    sample.x -= state.wind * this.push * k;
     sample.y += 9.8 * k;
     sample.project(cam);
-    $('point').style.left = `${50 + sample.x * 50}%`;
-    $('point').style.top = `${50 - sample.y * 50}%`;
+    // The lens fills the 72 vmin scope, so projected coordinates span half of it each way.
+    $('point').style.left = `calc(50% + ${(sample.x * 36).toFixed(2)}vmin)`;
+    $('point').style.top = `calc(50% - ${(sample.y * 36).toFixed(2)}vmin)`;
     $('point').hidden = false;
   }
 }

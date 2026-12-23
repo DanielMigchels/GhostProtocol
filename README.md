@@ -1,6 +1,6 @@
 # Ghost Protocol
 
-Browser-based, first-person multiplayer for 2-12 participants per room. Everyone starts with a scoped bolt-action rifle and backup pistol. The host can disable the pistol and the scope's wind and drop correction independently. Team Deathmatch lasts up to ten minutes; Free for All ends at 20 kills.
+Browser-based, first-person multiplayer for 2-12 participants per room. Everyone starts with a scoped bolt-action rifle and backup pistol. The host can disable the pistol and the scope's wind and drop correction independently. Free for All (the default) ends at 20 kills; Team Deathmatch lasts up to ten minutes.
 
 ## Play
 
@@ -13,6 +13,7 @@ The host selects a mode and layout. Try the western factory, central sniper hill
 | Input | Action |
 | --- | --- |
 | WASD / mouse | Move / look |
+| Space | Jump |
 | Shift | Sprint, or briefly steady the scope while aiming |
 | C / Z | Toggle crouch / prone |
 | Right mouse / left mouse | Hold to aim / fire |
@@ -21,7 +22,7 @@ The host selects a mode and layout. Try the western factory, central sniper hill
 | Q or mouse wheel | Switch weapons if enabled |
 | Tab | Hold for standings |
 
-Lower the sights to check the brass rounds in each magazine window. There is no HUD ammo counter. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
+Everything is read from the rifle: each magazine is open at the back, so you can see the brass cartridge bases without a HUD ammo counter. After every rifle shot your hand works the bolt, and a reload lifts the rifle, swaps the magazine and lowers it again. Your pulse is audible but never shown: sprinting and jumping raise your heart rate and make the scope wander, while lying still or crouching lets it settle. Eliminated players ragdoll, tumbling down steep ground, and your own view follows your body until respawn. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
 
 ## Publish and deploy
 

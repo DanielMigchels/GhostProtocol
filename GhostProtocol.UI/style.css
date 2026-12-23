@@ -481,6 +481,12 @@ dt {
 #scores .person {
   font: var(--mono);
 }
+#scores .person.me {
+  background: #e4ff5524;
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--accent);
+  font-weight: bold;
+}
 #error {
   position: fixed;
   left: 50%;
@@ -508,6 +514,12 @@ dt {
 }
 #black {
   background: black;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#black.on {
+  opacity: 1;
+  transition: opacity 0.4s ease-in 0.45s;
 }
 #scope,
 #friendly,
@@ -518,6 +530,7 @@ dt {
   transform: translate(-50%, -50%);
 }
 #scope {
+  transform: translate(calc(-50% + var(--sx, 0px)), calc(-50% + var(--sy, 0px)));
   width: 72vmin;
   height: 72vmin;
   border-radius: 50%;
