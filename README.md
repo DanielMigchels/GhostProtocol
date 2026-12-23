@@ -24,7 +24,9 @@ The on-screen number is the active weapon's loaded ammunition. Open **Controls &
 
 The `Publish to Docker Hub` workflow runs on pushes to `main` or a manual dispatch on `main`. Configure GitHub Actions secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` with a Docker Hub account and write-capable token for `danielmigchels/ghostprotocol`. It builds a Linux amd64 image, runs the simulation and Chromium checks, then pushes the tested image with the commit SHA and `latest` tags. The workflow does not access the cluster.
 
-After publication, ensure the cluster can pull the image, has a default Ingress controller supporting WebSocket upgrades and preserves the original Host header. Point `ghostprotocol.danielmigchels.nl` at the ingress address. Set `spec.ingressClassName` on the Ingress if the cluster has no default. The manifest assumes a publicly pullable image and does not provision a TLS certificate. Configure TLS on your ingress or front proxy before using passwords over a public network.
+After publication, ensure the cluster can pull the image and point `ghostprotocol.danielmigchels.nl` at the `public` ingress controller. The controller must support WebSocket upgrades and preserve the original Host header. The Ingress requests a certificate from cert-manager's `lets-encrypt` ClusterIssuer and uses the `ghostprotocol-tls` secret. HTTP is not redirected automatically; use HTTPS for room passwords.
+
+If upgrading from the original manifest, remove the old Ingress named `ghostprotocol` in the `ghostprotocol` namespace before applying the renamed Ingress to avoid a duplicate host and path. The old Service named `ghostprotocol` can be retired after the new route works.
 
 From the repository root in PowerShell:
 
@@ -32,9 +34,10 @@ From the repository root in PowerShell:
 kubectl apply -f .\GhostProtocol.Kubernetes
 kubectl rollout status deployment/ghostprotocol -n ghostprotocol
 kubectl get ingress -n ghostprotocol
+kubectl get certificate -n ghostprotocol
 ```
 
-Open the configured host, check that `/healthz` returns HTTP 200 and the menu shows **Online**, then join the same room from two browsers. The SPA, `/arenas` and `/ws` must all route to the same service. To check the service independently of DNS and ingress, run `kubectl port-forward -n ghostprotocol service/ghostprotocol 8080:80` and open `http://127.0.0.1:8080`.
+Open `https://ghostprotocol.danielmigchels.nl`, check that `/healthz` returns HTTP 200 and the menu shows **Online**, then join the same room from two browsers. The SPA, `/arenas` and `/ws` must all route to the same service. To check the service independently of DNS and ingress, run `kubectl port-forward -n ghostprotocol service/ghostprotocol-service 8080:8080` and open `http://127.0.0.1:8080`.
 
 **Keep one replica.** Rooms are in server memory. Restarting the pod ends all matches. Applying unchanged YAML does not fetch a new `latest` image. After a new publish, run `kubectl rollout restart deployment/ghostprotocol -n ghostprotocol` between matches, or replace `latest` in the manifest with the published commit tag before applying it.
 

@@ -61,7 +61,14 @@ try {
   await until(() => frames.some((m) => m.type === 'lobby' && m.rules.pistol), 'Sidearm rule not applied');
   const { page: guest, frames: guestFrames } = await client('South');
   await guest.click('#join');
-  await guest.getByText(roomName, { exact: false }).first().click();
+  const roomButton = guest.locator('#roomList button').filter({ hasText: roomName });
+  await roomButton.focus();
+  await host.uncheck('#aid');
+  await roomButton.filter({ hasText: 'Aim aid off' }).waitFor();
+  assert.ok(await roomButton.evaluate((button) => button === document.activeElement), 'Refresh lost room focus');
+  await host.check('#aid');
+  await roomButton.filter({ hasText: 'Aim aid on' }).waitFor();
+  await roomButton.click();
   await guest.fill('#entry', 'incorrect');
   await guest.click('#unlock button');
   await guest.waitForSelector('#error');
@@ -189,7 +196,7 @@ try {
       'Rematch setup failed'
     );
     await guest.click('#join');
-    await guest.getByText(roomName, { exact: false }).first().click();
+    await roomButton.click();
     await guest.waitForSelector('#lobby');
     await host.selectOption('#level', '3');
     for (let i = 1; i <= 7; i++) {

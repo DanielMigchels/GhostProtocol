@@ -53,33 +53,41 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: ghostprotocol
+  name: ghostprotocol-service
   namespace: ghostprotocol
 spec:
   selector:
     app: ghostprotocol
   ports:
-    - port: 80
+    - port: 8080
       targetPort: http
       name: http
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: ghostprotocol
+  name: ghostprotocol-ingress
   namespace: ghostprotocol
   annotations:
+    cert-manager.io/cluster-issuer: 'lets-encrypt'
+    kubernetes.io/ingress.class: 'public'
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
 spec:
+  tls:
+    - hosts:
+        - ghostprotocol.danielmigchels.nl
+      secretName: ghostprotocol-tls
   rules:
-    - host: ghostprotocol.danielmigchels.nl
+    - host: 'ghostprotocol.danielmigchels.nl'
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: ghostprotocol
+                name: ghostprotocol-service
                 port:
-                  name: http
+                  number: 8080

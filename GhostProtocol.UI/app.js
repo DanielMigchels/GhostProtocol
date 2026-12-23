@@ -89,32 +89,38 @@ function callsign() {
 }
 function rooms(list) {
   const container = $('roomList');
-  container.replaceChildren();
-  if (!list.length)
-    container.append(
-      element('p', 'No sessions yet.'),
-      action('Create session', () => show('createRoom'))
-    );
+  $('noRooms').hidden = list.length !== 0;
+  if (!$('unlock').hidden && !list.some((room) => room.id === roomId && room.phase === 'lobby' && room.count < 12)) {
+    $('unlock').hidden = true;
+    $('entry').value = '';
+  }
+
+  // Keep live buttons attached across polls, including between pointer down and up.
+  const previous = new Map(Array.from(container.children, (el) => [el.dataset.roomId, el]));
   for (const room of list) {
-    const btn = action(`${room.title}  /  ${room.count} of 12${room.locked ? '  /  Locked' : ''}`, () => {
-      roomId = room.id;
-      if (room.locked) {
-        $('unlock').hidden = false;
-        $('lockedRoom').textContent = room.title;
-        $('entry').focus();
-      } else send('join', { id: roomId, name: $('name').value });
-    });
+    let btn = previous.get(room.id);
+    if (!btn) {
+      btn = action('', () => {
+        roomId = room.id;
+        if (room.locked) {
+          $('unlock').hidden = false;
+          $('lockedRoom').textContent = room.title;
+          $('entry').focus();
+        } else send('join', { id: roomId, name: $('name').value });
+      });
+      btn.dataset.roomId = room.id;
+      btn.append(element('span', ''), element('small', ''));
+      container.append(btn);
+    }
+    previous.delete(room.id);
+    btn.firstElementChild.textContent = `${room.title}  /  ${room.count} of 12${room.locked ? '  /  Locked' : ''}`;
     const r = room.rules;
     const mode = r.mode === 'tdm' ? 'Team Deathmatch' : 'Free for All';
-    btn.append(
-      element(
-        'small',
-        `${mode} · ${labels[r.layout]} · ${r.pistol ? 'Pistol' : 'Rifles only'} · Aim aid ${r.aid ? 'on' : 'off'} · ${latency} ms · ${room.phase}`
-      )
-    );
+    btn.lastElementChild.textContent =
+      `${mode} · ${labels[r.layout]} · ${r.pistol ? 'Pistol' : 'Rifles only'} · Aim aid ${r.aid ? 'on' : 'off'} · ${latency} ms · ${room.phase}`;
     btn.disabled = room.phase !== 'lobby' || room.count >= 12;
-    container.append(btn);
   }
+  for (const stale of previous.values()) stale.remove();
 }
 function preview(layout) {
   const c = $('preview'),
@@ -350,6 +356,7 @@ function bind() {
     $('title').placeholder = `${$('name').value}'s room`;
     show('createRoom');
   };
+  $('createFirst').onclick = $('create').onclick;
   $('creation').onsubmit = (e) => {
     e.preventDefault();
     send('create', { name: $('name').value, title: $('title').value, password: $('password').value });
