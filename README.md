@@ -13,20 +13,20 @@ The host selects a mode and layout. Try the western factory, central sniper hill
 | Input | Action |
 | --- | --- |
 | WASD / mouse | Move / look |
-| Space | Jump |
+| Space | Jump (you keep your take-off speed; you cannot steer in the air) |
 | Shift | Sprint, or briefly steady the scope while aiming |
 | C / Z | Toggle crouch / prone |
 | Right mouse / left mouse | Hold to aim / fire |
-| F | Hold for the red correction point while scoped, if enabled |
+| F | Hold while scoped, if enabled, for a red point where the round would land (below the reticle at range) |
 | R | Reload |
 | Q or mouse wheel | Switch weapons if enabled |
 | Tab | Hold for standings |
 
-Everything is read from the rifle: each magazine is open at the back, so you can see the brass cartridge bases without a HUD ammo counter. After every rifle shot your hand works the bolt, and a reload lifts the rifle, swaps the magazine and lowers it again. Your pulse is audible but never shown: sprinting and jumping raise your heart rate and make the scope wander, while lying still or crouching lets it settle. Eliminated players ragdoll, tumbling down steep ground, and your own view follows your body until respawn. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
+Everything is read from the rifle: each magazine is open at the back, so you can see the brass cartridge bases without a HUD ammo counter. After every rifle shot the sight stays up for a moment, then you come off the scope while your hand works the bolt; keep aim held and the scope returns when the bolt closes. Rifle rounds pass through players, so one shot can hit two in a line. A reload lifts the rifle, swaps the magazine and lowers it again. Spawns are bunkers spread along every edge of the layout, and bots head for sniper spots toward the middle, each to its own. Your pulse is audible but never shown: sprinting and jumping raise your heart rate and make the scope wander, while lying still or crouching lets it settle. Eliminated players ragdoll, tumbling down steep ground, and your own view follows your body until respawn. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
 
 ## Publish and deploy
 
-The `Publish to Docker Hub` workflow runs on pushes to `main` or a manual dispatch on `main`. Configure GitHub Actions secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` with a Docker Hub account and write-capable token for `danielmigchels/ghostprotocol`. It builds a Linux amd64 image, runs the simulation and Chromium checks, then pushes the tested image with the commit SHA and `latest` tags. The workflow does not access the cluster.
+The `Publish to Docker Hub` workflow runs on pushes to `main` or a manual dispatch on `main`. Configure GitHub Actions secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` with a Docker Hub account and write-capable token for `danielmigchels/ghostprotocol`. It builds a Linux amd64 image, runs the simulation checks during the build, then pushes the image with the commit SHA and `latest` tags. Browser checks are not part of the workflow; run them locally before a release. The workflow does not access the cluster.
 
 After publication, ensure the cluster can pull the image and point `ghostprotocol.danielmigchels.nl` at the `public` ingress controller. The controller must support WebSocket upgrades and preserve the original Host header. The Ingress requests a certificate from cert-manager's `lets-encrypt` ClusterIssuer and uses the `ghostprotocol-tls` secret. HTTP is not redirected automatically; use HTTPS for room passwords.
 
@@ -74,6 +74,6 @@ npx.cmd playwright install chromium --only-shell
 npm.cmd test
 ```
 
-Set `GAME_URL` to override the default loopback URL. Set `GAME_FULL_ROUND=1` to additionally run a real-time Free for All through a 20-kill finish and compare both browsers' scoreboards. Use a dedicated test instance: these checks create rooms.
+By default the browser checks cover one quick two-browser pass: protected entry, lobby sync, start, movement, jump, scope and correction point, a shot with the bolt, the pistol, a reload, the scoreboard and the return to the lobby. Set `GAME_URL` to override the default loopback URL. Set `GAME_THOROUGH=1` to add the slower checks: room-list refresh focus, heartbeat build-up, pistol fire and return, the staged winning-kill fall and a solo bot match with rifle-only rules. Set `GAME_FULL_ROUND=1` as well to run a real-time Free for All through a 20-kill finish and compare both browsers' scoreboards. Use a dedicated test instance: these checks create rooms.
 
 See the [OpenSpec proposal](GhostProtocol.Spec/openspec/changes/add-sniper-multiplayer/proposal.md) and [asset credits](GhostProtocol.UI/credits.txt).

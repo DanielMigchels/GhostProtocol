@@ -30,7 +30,9 @@ For the first playtest, record time from gaining control to first contact, time 
 | Round | Server | Layout, weather, clock, score and final result |
 | Camera and preferences | Local client | Field of view, motion, reticle contrast, caption and scoreboard state |
 
-Bots produce movement and weapon intents through the same gameplay rules. Difficulty changes decision delay and aim consistency, not the information available or the damage dealt.
+Bots produce movement and weapon intents through the same gameplay rules. Difficulty changes decision delay, aim settling and follow-up pace, not the information available or the damage dealt.
+
+When a layout is built the server rates firing positions on a 6 m navigation grid. From a crouched eye it counts open sightlines to a grid of probes 15 to 200 m away, weighting 30 to 150 m most, and adds a bonus for nearby cover and height. Each layout keeps the best few positions at least 10 m apart, each with a watch direction toward what it sees. A bot claims a position that no other living bot has claimed within 12 m, preferring good ratings, the middle of the map and short trips. It sprints there along the navigation graph, then crouches for 14 to 30 s, sweeping its watch direction and scoping for most of the time, and moves on. A heard shot turns it toward the sound and can send it to a position facing that area; a wound shortens its hold. Every bot notices opponents the same way: visible within 15 m, or inside its view cone, which is narrower while scoped. Easy, Medium and Hard differ in reaction delay, starting aim error and how fast that error closes, and the pause before a follow-up shot. Eight Easy bots in Free for All take several times longer to reach 20 kills than eight Hard bots, which a simulation check enforces.
 
 ### Resolve a round once
 
@@ -40,9 +42,9 @@ Use a lobby, a running round and a results phase. Freeze the selected rules at s
 
 Render magnification inside the lens while retaining an unmagnified, softly blurred periphery. Keep the camera at the player's eyes rather than moving it above cover. Use the same world geometry for shot obstruction and visible cover. Visual effects can be cheaper on low settings, but concealment and wind cues must survive.
 
-Use a shared weather timeline and a consistent flight model for server shots and the optional correction point. The aid samples a distance, not a target identity. Keep the short route playable with direct aim; tune visible drop and drift against the longest open route.
+Use a shared weather timeline and a consistent flight model for server shots and the optional correction point. The aid steps the round's flight from the eye with the same muzzle speed, gravity and wind push. It stops at terrain, cover or the boundary and marks the impact, which falls below the reticle and downwind at range. It never tests players, so it cannot identify or follow a target. Keep the short route playable with direct aim; tune visible drop and drift against the longest open route.
 
-Draw the blurred surroundings, the first-person weapon, then the magnified disc, in that order. Match the reticle housing to the disc at 72% of the shorter viewport dimension. The bolt and receiver remain below it. Drive the five and ten brass case models from private server inventory, not clicks or cooldown timers. Keep the sight, slide, grip and cutaway magazine on the pistol model.
+Draw the blurred surroundings, the first-person weapon, then the magnified disc, in that order. Match the reticle housing to the disc at 72% of the shorter viewport dimension. Frame it with a heavy eyepiece about 7% wide: a lit lip, a rubber eyecup, a worn outer rim and a soft shade beyond. The bolt and receiver remain below it. Drive the five and ten brass case models from private server inventory, not clicks or cooldown timers. Keep the sight, slide, grip and cutaway magazine on the pistol model.
 
 ### Present the menu as field equipment
 
@@ -60,11 +62,11 @@ Activate local controls for all players on start. Mouse capture is separate: a b
 
 Use one horizontal strip with a 72 m wide extension at each end of the north-south axis on Large. Match the preview, perimeter, movement, bot grid and traces to that outline. Mirror the server height field in the terrain mesh and prediction. The western hall has four open approaches; its roof blocks projectiles above the walkable floor. The central summit and eastern saddle are terrain, not decorative meshes.
 
-Check both eye and torso visibility at candidate spawns. Reject occupied points and enemies within 10 m. Prefer the team side, distance from opponents and a different location after death. Align forward movement with the gap between barriers.
+Spawns line the whole outer edge of each layout instead of fixed lanes. Slots start 13 m from each corner and repeat about every 12 m, 5 m in from the fence. Each gets a two-wall bunker, a 7 m front wall facing the interior and a 6 m side wall, that hides it from the interior and opens diagonally into play. A slot is shifted or mirrored when the walls would overlap cover or another spawn. It is dropped if the shelter fails or a one-second sprint out of the opening does not gain 6.5 m into the layout. Selection rejects points within 4 m of anyone, within 10 m of an enemy or in sight of an enemy's eye or torso. It scores the rest by distance to the nearest enemy plus a random term, with a penalty for staying near the death point. In Team Deathmatch, after the opening, it also penalises closeness to teammates. Visibility is checked lazily in score order. The round's opening places Free for All players on spread points and puts Alpha on the south half and Bravo on the north.
 
 ### Keep movement and exertion authoritative
 
-Jumping gives the server-side player a vertical velocity: 4.6 m/s upward under 12 m/s² gravity, about 0.9 m high and 0.77 s in the air. Horizontal collision is unchanged, so cover, walls and the boundary stay solid and a jump never climbs onto an object. A jump press from crouch or prone stands the player first. The client starts the same arc immediately. While airborne it ignores vertical corrections and lands locally if the server reports the player on the ground for more than half a second.
+Jumping gives the server-side player a vertical velocity: 4.6 m/s upward under 12 m/s² gravity, about 0.9 m high and 0.77 s in the air. The horizontal velocity at take-off is stored and used until landing, so keys and the view cannot steer the jump; a wall cancels only the blocked axis. Horizontal collision is unchanged, so cover, walls and the boundary stay solid and a jump never climbs onto an object. A jump press from crouch or prone stands the player first. The client starts the same arc with the same stored velocity immediately. While airborne it ignores vertical corrections and lands locally if the server reports the player on the ground for more than half a second.
 
 Heart rate is a private 0 to 1 server value for each participant. It rises while sprinting (full in about ten seconds), jumps and wounds, and falls while walking, standing, crouched and prone, with prone fastest (calm again in about eight seconds). Aim sway is the old baseline times a factor from 0.5 at rest to 3 at full exertion, plus a small pulse locked to the heartbeat. A raised rate also lengthens settling after the scope comes up, and breath hold steadies but does not erase it. Airborne aim is doubly unsteady. The beat count is sent with the owner's snapshot so audio and the pulse agree. Opponents never receive it. There is no meter, number or bar.
 
@@ -78,13 +80,21 @@ Each client turns the event into a cosmetic verlet ragdoll of the ghillie body: 
 
 The owner's snapshot carries the remaining reload time and its length, the remaining bolt cycle, rifle and pistol cartridges, heart rate and beat count. The client derives animation phases from these and eases toward them, so the magazine is replaced and the bolt is closed exactly when the server accepts the next action. Remote poses include the bolt timer so other soldiers visibly cycle the rifle.
 
-The rifle reload lifts the rifle, brings the left hand to the box magazine, withdraws it, brings a full one in, seats it and lowers the rifle. The cycle after a shot moves the right hand from the grip to the bolt, lifts the handle, draws it back while a spent case ejects, pushes it forward, locks it and returns. The sprint carry lowers and angles the rifle and swings it with stride. While aiming and moving, the lens, housing and reticle shift by the same offset as the weapon, so the optic moves with the rifle and the aim point does not change.
+The rifle reload lifts the rifle, brings the left hand to the box magazine, withdraws it, brings a full one in, seats it and lowers the rifle. After a shot the sight stays up for 0.18 s so the shooter sees the impact. The server then forces aim off for the 0.8 s bolt cycle and refuses aim until it ends. A held aim comes back with a fresh settle, so hardscoping cannot chain shots. During the cycle the client lowers the optic and moves the right hand from the grip to the bolt, lifts the handle, draws it back while a spent case ejects, pushes it forward, locks it and returns. The rifle is held level, with no cant, at the hip and on the shoulder.
+
+The sprint carry lowers and angles the rifle and swings it with the stride. Stride phase advances with time rather than distance, at about two steps per second walking and about 2.6 sprinting, so a sprint no longer looks frantic. While aiming, the lens, housing and reticle move by the on-screen offset of the rifle model's optic from its rest pose, including stride sway and the recoil kick. The optic therefore moves with the rifle, and the aim point does not change.
+
+With the pistol drawn, the rifle stays in view low on the left in the left hand, which lets go during a pistol reload. Other players see it slung diagonally across the back and a pistol in the hand.
 
 Magazines show the rear faces of the brass in an open back. Cartridges disappear as they are used, but an exact count is not a requirement.
 
+### Let rifle rounds carry through
+
+Each step of a round's flight collects every player box it crosses before the first wall or terrain hit and sorts them by distance. A rifle round damages each in turn, so one shot can drop two opponents in a line. A pistol round stops at the first. Each round remembers whom it has hit so a body is not hit twice on a later step.
+
 ### Package one game
 
-Build the SPA into the C# host and include the assets and licence notices in the container. Publish the game image from the repository workflow and deploy that image to the `ghostprotocol` namespace. Start with one match authority per room; distributing live matches across replicas is outside this change.
+Build the SPA into the C# host and include the assets and licence notices in the container. Publish the game image from the repository workflow and deploy that image to the `ghostprotocol` namespace. The image build runs the simulation checks, so a failing check stops publication. The Chromium browser flow is slow on hosted runners and stays out of the workflow. Run it locally: the default pass covers the main two-browser flow, and `GAME_THOROUGH=1` adds the slower checks. Start with one match authority per room; distributing live matches across replicas is outside this change.
 
 ## Risks / Trade-offs
 

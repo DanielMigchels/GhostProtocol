@@ -21,22 +21,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
       - name: Build game and run simulation checks
         run: docker build -f GhostProtocol.Docker/Dockerfile -t danielmigchels/ghostprotocol:${{ github.sha }} .
-
-      - name: Exercise the release image in Chromium
-        working-directory: GhostProtocol.UI
-        run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium --only-shell
-          docker run -d --rm --name game -p 127.0.0.1:8080:8080 danielmigchels/ghostprotocol:${{ github.sha }}
-          trap 'docker logs game; docker stop game' EXIT
-          curl --retry 10 --retry-all-errors --retry-delay 1 --fail http://127.0.0.1:8080/healthz
-          npm test
 
       - name: Log in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4

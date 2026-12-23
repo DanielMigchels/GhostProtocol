@@ -1,14 +1,18 @@
 import * as T from './vendor/three.module.js';
-import { world, ground, inside, soldier, vec, clamp } from './world.js';
+import { world, ground, inside, soldier, vec, clamp, BOLT, boltCycle } from './world.js';
 import { weapon } from './weapon.js';
 import { Ragdolls } from './ragdoll.js';
 
 const $ = (id) => document.getElementById(id);
 const zero = new T.Vector3();
 const v = new T.Vector3();
+const w = new T.Vector3();
 const lerp = T.MathUtils.lerp;
 const JUMP = 4.6,
   GRAVITY = 12;
+// Ground speed for a stance and gait, matching the server.
+const pace = (stance, sprint, aim) =>
+  (stance === 2 ? 1.9 : stance === 1 ? 3.6 : sprint && !aim ? 8.8 : 5.6) * (aim ? 0.61 : 1);
 
 export class View {
   constructor(maps) {
@@ -26,10 +30,11 @@ export class View {
     this.arms.add(this.gun, light, new T.HemisphereLight(0xfffae6, 0xb7a48b, 1.5));
     this.figures = [];
     this.impacts = [];
-    this.kick = this.ads = this.swap = this.distance = this.sprint = 0;
+    this.kick = this.ads = this.swap = this.phase = this.sprint = 0;
     this.reloadLeft = this.boltLeft = this.reloadLength = this.dying = 0;
     this.air = false;
     this.vy = this.airTime = 0;
+    this.momentum = new T.Vector3();
     this.eye = 1.65;
     this.muzzle = 210;
     this.push = 8;
@@ -171,8 +176,19 @@ export class View {
     this.vy = 0;
   }
 
-  jump() {
+  // After a rifle shot the sight stays up briefly, then the bolt takes the shooter off the scope.
+  bolting(self) {
+    return !self.pistol && this.boltLeft > 0 && BOLT.length - this.boltLeft >= BOLT.hold;
+  }
+
+  // Take off with the current ground velocity; the keys and the view cannot steer the jump.
+  jump(input, self) {
     if (this.air) return false;
+    const { forward, right, sprint, yaw } = input;
+    const speed = pace(0, sprint, input.aim && !this.bolting(self)) / Math.max(1, Math.hypot(forward, right));
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    this.momentum.set((s * forward + c * right) * speed, 0, (-c * forward + s * right) * speed);
     this.air = true;
     this.vy = JUMP;
     this.airTime = 0;
@@ -190,8 +206,8 @@ export class View {
   }
 
   predict(dt, input, self) {
-    const { forward, right, sprint, stance, aim, yaw } = input;
-    const speed = (stance === 2 ? 1.9 : stance === 1 ? 3.6 : sprint && !aim ? 8.8 : 5.6) * (aim ? 0.61 : 1);
+    const { forward, right, sprint, stance, yaw } = input;
+    const speed = pace(stance, sprint, input.aim && !this.bolting(self));
     const scale = (speed * dt) / Math.max(1, Math.hypot(forward, right));
     const s = Math.sin(yaw),
       c = Math.cos(yaw);
@@ -203,11 +219,15 @@ export class View {
         (b) => b.kind !== 'roof' && Math.abs(b.x - x) < b.w / 2 + 0.36 && Math.abs(b.z - z) < b.d / 2 + 0.36
       );
     const fraction = 1 - Math.exp(-dt * 12);
-    const x = p.x + (s * forward + c * right) * scale + this.correction.x * fraction;
-    const z = p.z + (-c * forward + s * right) * scale + this.correction.z * fraction;
+    const dx = this.air ? this.momentum.x * dt : (s * forward + c * right) * scale;
+    const dz = this.air ? this.momentum.z * dt : (-c * forward + s * right) * scale;
+    const x = p.x + dx + this.correction.x * fraction;
+    const z = p.z + dz + this.correction.z * fraction;
     this.correction.multiplyScalar(1 - fraction);
     if (clear(x, p.z)) p.x = x;
+    else if (this.air) this.momentum.x = 0;
     if (clear(p.x, z)) p.z = z;
+    else if (this.air) this.momentum.z = 0;
     const floor = ground(p.x, p.z);
     if (this.air) {
       this.airTime += dt;
@@ -220,7 +240,8 @@ export class View {
         this.vy = 0;
       }
     } else p.y = floor;
-    this.distance += Math.hypot(forward, right) * scale * 2;
+    // Steps per second rise gently with speed: about two at a walk, under three at a sprint.
+    if (!this.air && (forward || right)) this.phase += dt * Math.PI * (1.2 + 0.16 * speed);
   }
 
   menu(time, count) {
@@ -259,26 +280,27 @@ export class View {
     this.predict(Math.min(0.08, dt), input, self);
     const motion = $('reduced').checked ? 0.16 : 1;
     const move = Math.min(1, self.speed / 5) * motion;
-    const bob = Math.sin(this.distance * 2) * move,
-      walk = Math.cos(this.distance) * move;
+    const bob = Math.sin(this.phase * 2) * move,
+      walk = Math.cos(this.phase) * move;
     this.kick = Math.max(0, this.kick - dt * 3.6);
     this.reloadLeft = Math.max(0, this.reloadLeft - dt);
     this.boltLeft = Math.max(0, this.boltLeft - dt);
     const reloading = this.reloadLeft > 0;
-    const running = input.sprint && !input.aim && self.speed > 4.5 && !self.air;
+    const aim = input.aim && !this.bolting(self);
+    const running = input.sprint && !aim && self.speed > 4.5 && !self.air;
     this.sprint = clamp(this.sprint + (running ? 1 : -1) * dt * 6, 0, 1);
-    // Lower the optic while the rifle is open for a new magazine.
-    this.ads = clamp(this.ads + (input.aim && !(reloading && !self.pistol) ? 1 : -1) * dt * 7, 0, 1);
+    // Lower the optic while the rifle is open for a new magazine or the bolt is being worked.
+    this.ads = clamp(this.ads + (aim && !(reloading && !self.pistol) ? 1 : -1) * dt * 7, 0, 1);
     this.swap = clamp(this.swap + (self.pistol ? 1 : -1) * dt * 5, 0, 1);
     this.eye += (self.eyeHeight - this.eye) * (1 - Math.exp(-dt * 16));
     const scoped = !self.pistol && this.ads >= 0.98;
-    const stride = Math.sin(this.distance * 2) * this.sprint * motion;
+    const stride = Math.sin(this.phase * 2) * this.sprint * motion;
     cam.position.copy(this.position);
-    cam.position.y += this.eye + stride * 0.035;
+    cam.position.y += this.eye + stride * 0.03;
     cam.rotation.set(
-      input.pitch + self.sway + this.kick * 0.022 * motion + stride * 0.007,
+      input.pitch + self.sway + this.kick * 0.022 * motion + stride * 0.006,
       -(input.yaw + self.swayX),
-      Math.cos(this.distance) * 0.014 * this.sprint * motion
+      Math.cos(this.phase) * 0.012 * this.sprint * motion
     );
     cam.fov = +$('fov').value - (self.pistol ? 10 : 4) * this.ads;
     cam.aspect = innerWidth / innerHeight;
@@ -314,7 +336,7 @@ export class View {
     });
     this.scene.update(cam, state.time, state.wind, state.rain, state.visibility, false);
     const progress = reloading ? clamp(1 - this.reloadLeft / this.reloadLength, 0.001, 1) : 0;
-    const cycle = this.boltLeft > 0 && !self.pistol ? clamp(1 - this.boltLeft / 0.92, 0, 1) : 1;
+    const cycle = self.pistol ? 1 : boltCycle(this.boltLeft);
     this.gun.update({
       swap: this.swap,
       ads: this.ads,
@@ -334,11 +356,13 @@ export class View {
     $('scope').hidden = !scoped;
     $('point').hidden = true;
     if (scoped) {
-      // The optic rides on the rifle, so it follows the same sway as the gun model.
-      const scale = innerHeight * 1.4,
-        ratio = this.composite.material.uniforms.size.value.x / innerWidth;
-      const sx = this.gun.position.x * scale,
-        sy = -this.gun.position.y * scale;
+      // The optic rides on the rifle, so it follows the gun model's sway and recoil on screen.
+      this.gun.sight(v, w);
+      v.project(this.handCamera);
+      w.project(this.handCamera);
+      const ratio = this.composite.material.uniforms.size.value.x / innerWidth;
+      const sx = ((v.x - w.x) * innerWidth) / 2,
+        sy = (-(v.y - w.y) * innerHeight) / 2;
       this.composite.material.uniforms.shift.value.set(sx * ratio, -sy * ratio);
       $('scope').style.setProperty('--sx', `${sx.toFixed(1)}px`);
       $('scope').style.setProperty('--sy', `${sy.toFixed(1)}px`);
@@ -392,32 +416,32 @@ export class View {
     r.render(this.scene, cam);
   }
 
+  // Mark where the round would land: follow its drop and wind drift until it meets ground, a wall or the edge.
   aimPoint(state) {
     const cam = this.camera,
-      d = cam.getWorldDirection(v),
-      origin = cam.position;
-    const sample = new T.Vector3();
-    let distance = 0;
-    while (distance < 245) {
-      distance += 0.25;
-      sample.copy(origin).addScaledVector(d, distance);
-      const { x, y, z } = sample;
+      m = this.map,
+      point = w.copy(cam.position),
+      velocity = cam.getWorldDirection(v).multiplyScalar(this.muzzle);
+    const step = 0.3 / this.muzzle,
+      drift = state.wind * this.push * step;
+    for (let t = 0; t < 1.25; t += step) {
+      velocity.x += drift;
+      velocity.y -= 9.8 * step;
+      point.addScaledVector(velocity, step);
+      const { x, y, z } = point;
       if (
-        !inside(this.map, x, z) ||
+        !inside(m, x, z) ||
         y <= ground(x, z) ||
-        this.map.blocks.some(
+        m.blocks.some(
           (b) => y >= b.bottom && y <= b.top && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2
         )
       )
         break;
     }
-    const k = 0.5 * (distance / this.muzzle) ** 2;
-    sample.x -= state.wind * this.push * k;
-    sample.y += 9.8 * k;
-    sample.project(cam);
+    point.project(cam);
     // The lens fills the 72 vmin scope, so projected coordinates span half of it each way.
-    $('point').style.left = `calc(50% + ${(sample.x * 36).toFixed(2)}vmin)`;
-    $('point').style.top = `calc(50% - ${(sample.y * 36).toFixed(2)}vmin)`;
+    $('point').style.left = `calc(50% + ${(point.x * 36).toFixed(2)}vmin)`;
+    $('point').style.top = `calc(50% - ${(point.y * 36).toFixed(2)}vmin)`;
     $('point').hidden = false;
   }
 }

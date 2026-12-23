@@ -12,22 +12,22 @@ Keep the physical presence of a third-person game: look down to see muddy sleeve
 
 ## Core gameplay
 
-1. **Spawn ready.** Rifle in hand, with cover and a short route straight into the action.
-2. **Take the shot.** Snap into the scope for a quick shot or hold your aim for a more precise one.
-3. **Keep moving.** After each shot your hand works the bolt, and you can stay aimed or move while it cycles. Keep aiming for a follow-up or sprint to another angle.
+1. **Spawn ready.** You start in a small bunker on the edge of the map, rifle in hand, with a short route straight into the action. Spawns line every edge, so nobody arrives in a neat row.
+2. **Take the shot.** Snap into the scope for a quick shot or hold your aim for a more precise one. Rounds carry on through a body, so two players in a line can fall to one shot.
+3. **Keep moving.** After each shot the sight stays up just long enough to see the impact. Then you come off the scope and your hand works the bolt. You can move while it cycles, and holding aim brings the scope straight back up when the bolt closes. No endless hardscoping.
 4. **Respawn fast.** A hit registers at once and the victim drops as a ragdoll, tumbling down steep ground. Your view follows your body briefly, then you are back in the match within seconds. No long death animation or run back across an empty map.
 
 ## One kit, no upgrades
 
 **The rifle.** A worn, five-round bolt-action hunting rifle with a standard scope. Scratches in the wood, a dull finish and a distinct mechanical clack each time the bolt closes. A clean head or torso hit is lethal; a limb hit leaves the player wounded but mobile. No armour tiers or random damage rolls.
 
-**Looking through the glass.** The rifle comes smoothly to the shoulder. The image inside the lens sharpens and magnifies as the eye lines up. Outside the scope, the world stays at normal scale, softly blurred, never blacked out. You can catch movement at the edge of the screen, but you have to lower the rifle to make sense of it.
+**Looking through the glass.** The rifle comes smoothly to the shoulder. The image inside the lens sharpens and magnifies as the eye lines up, framed by a heavy eyepiece. The optic moves with the rifle, including its kick when you fire. Outside the scope, the world stays at normal scale, softly blurred, never blacked out. You can catch movement at the edge of the screen, but you have to lower the rifle to make sense of it.
 
-**Movement.** Walk, sprint, jump, crouch and go prone. You can aim straight out of a sprint, and the rifle is carried low across the body and swings with your stride while you run. Jumping is a short hop; it does not climb cover. A little scope sway settles naturally, or you can hold your breath to steady it sooner. No stamina bar.
+**Movement.** Walk, sprint, jump, crouch and go prone. You can aim straight out of a sprint. While you run, the rifle is carried low across the body and swings with an unhurried stride. At rest it is held level. Jumping is a short hop that carries you where your take-off speed and gravity take you; you cannot steer in the air, and it does not climb cover. A little scope sway settles naturally, or you can hold your breath to steady it sooner. No stamina bar.
 
 **Heartbeat.** Sprinting, jumping and wounds raise your heart rate, so the sight wanders more and takes longer to settle. Stay low and still and the pulse fades and aim steadies, fastest when prone. You hear your own heartbeat, quickening with the rate; there is no meter, and nobody else hears it.
 
-**Backup pistol.** Enabled by default; hosts can opt into rifle-only play. Scroll or press Q to lower the rifle to the left while the right hand draws the handgun. Keep both in view. No other primaries, explosives, perks or unlocks.
+**Backup pistol.** Enabled by default; hosts can opt into rifle-only play. Scroll or press Q to lower the rifle to the left while the right hand draws the handgun. Keep both in view; other players see the rifle slung across your back. No other primaries, explosives, perks or unlocks.
 
 ## Almost no HUD
 
@@ -49,7 +49,7 @@ Wind moves the grass, loose cables and strips of plastic caught on fences. Rain 
 
 At short range, aim directly at the other player. Bullet travel time, drop and wind become noticeable on longer shots. Rain changes what players hear and fog changes what they see; neither adds random misses. The server chooses a random weather sequence for each round and blends between conditions gradually for everyone.
 
-**While scoped, hold F** to show a small red aim point for the distance under the reticle, corrected for current wind and drop. It works on an empty wall just as it does on a player. It never identifies a target, tracks movement or predicts where someone will run. Release F and the glass is clean again. Hosts can turn the aid off for the entire room.
+**While scoped, hold F** to show a small red point where your round would land right now, after drop and wind. At range it sits below the reticle and downwind; put that point on the target. It traces the flight against the ground and cover, not players, so it never identifies a target, tracks movement or predicts where someone will run. Release F and the glass is clean again. Hosts can turn the aid off for the entire room.
 
 ## One map, six playable layouts
 
@@ -59,7 +59,7 @@ Fight through the open doors of the western foundry, climb the 16 m central snip
 - **Medium:** West + Middle or Middle + East.
 - **Large:** Connect the three core sections with northern high ground and a southern freight yard for a cross-shaped arena.
 
-Give each layout its own spawn points and boundaries. Pick a size that keeps players running into each other regularly, even with only a few people online.
+Give each layout its own boundaries, with spawn bunkers spread along every edge. Pick a size that keeps players running into each other regularly, even with only a few people online.
 
 Grass conceals; concrete stops rounds. Keep concealment consistent across draw distances and graphics presets. No player should disappear into reeds on their own screen while lying on bare ground on someone else's.
 
@@ -76,7 +76,7 @@ Open straight onto a live 3D pan across the map. Below it sits the menu: an oliv
 
 Roll a radio callsign or type your own. The lobby is an operation order: see the players, chat on the signal log, ready up and preview the selected layout on a printed field map. The host ticks the mode, chooses the layout, pistol and aim-aid rules, swaps players between teams and fills empty places with named bots. Start drops everyone into play. Escape toggles the local menu.
 
-**Easy, Medium and Hard** bots differ in reaction time and aim consistency. All use the same visibility, sound, weather and weapon rules as players. A solo player can start a room with just bots to learn the map.
+Bots head for good sniper spots, preferring the middle of the map. Each takes a different spot, so teams spread out instead of bunching up. They settle in, scan through the scope, turn toward gunfire and move on after a while. **Easy, Medium and Hard** bots differ in reaction time, aim and how quickly they follow up a shot; Easy bots give a new player time to keep up. All use the same visibility, sound, weather and weapon rules as players. A solo player can start a room with just bots to learn the map.
 
 ## Technical direction
 

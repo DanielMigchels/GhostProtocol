@@ -23,12 +23,12 @@ The live camera SHALL remain at the player's eyes through all stances. The game 
 
 ### Requirement: Scoped sight picture
 
-The rifle SHALL rise smoothly to the shoulder. Only the image inside the lens SHALL sharpen and magnify. The surroundings SHALL remain visible at normal scale with a soft blur rather than a black mask.
+The rifle SHALL rise smoothly to the shoulder. Only the image inside the lens SHALL sharpen and magnify. The lens SHALL be framed by a substantial dark eyepiece housing. The surroundings SHALL remain visible at normal scale with a soft blur rather than a black mask.
 
 #### Scenario: Peripheral movement
 
 - **WHEN** an opponent crosses just outside the lens while the player aims
-- **THEN** the player can detect blurred movement outside the magnified image
+- **THEN** the player can detect blurred movement outside the eyepiece housing and the magnified image
 - **AND** the rifle receiver and bolt remain visible below the optic without covering the reticle
 - **AND** lowering the rifle restores the full clear view without a persistent reticle
 
@@ -61,36 +61,45 @@ Both weapons SHALL carry a magazine whose open back shows the rear faces of the 
 
 ### Requirement: Readable weapon handling
 
-Weapon actions SHALL be animated from the authoritative timers. After each rifle shot the right hand SHALL leave the grip, draw the bolt back while the spent case ejects, push it forward and return, for as long as the server's cycle. A rifle reload SHALL lift the rifle, swap the magazine with the left hand and lower the rifle. A pistol reload SHALL drop the magazine from the grip and seat a fresh one. Other players' soldiers SHALL visibly work the bolt.
-
-#### Scenario: Fire, then follow up
-
-- **WHEN** a player fires the rifle and stays aimed
-- **THEN** the bolt work is visible below the optic until the next shot is ready
+Weapon actions SHALL be animated from the authoritative timers. The rifle SHALL be held level, without a cant, at the hip and in the aim. A rifle reload SHALL lift the rifle, swap the magazine with the left hand and lower the rifle. A pistol reload SHALL drop the magazine from the grip and seat a fresh one.
 
 #### Scenario: Reload the rifle
 
 - **WHEN** a player reloads from a partial magazine
 - **THEN** the rifle lifts, the old magazine leaves, a new one goes in, and the rifle is back at rest when the server reports five rounds
 
+### Requirement: Visible bolt work
+
+After each rifle shot the sight SHALL stay up briefly. The rifle SHALL then come off the shoulder while the right hand leaves the grip, draws the bolt back as the spent case ejects, pushes it forward and returns, for as long as the server's cycle. Other players' soldiers SHALL visibly work the bolt.
+
+#### Scenario: Fire, then follow up
+
+- **WHEN** a player fires the rifle and keeps aim held
+- **THEN** the sight stays up for a moment, lowers while the bolt is worked and rises again when the bolt closes
+
 ### Requirement: Sprint carry
 
-While sprinting, the rifle SHALL be carried low and angled across the body and swing with the stride, rising smoothly into the aim.
+While sprinting, the rifle SHALL be carried low and angled across the body and SHALL swing with an unhurried running cadence of fewer than three steps per second, rising smoothly into the aim. Walking SHALL bob at about two steps per second.
 
 #### Scenario: Sprint
 
 - **WHEN** a player sprints
-- **THEN** the rifle drops into a running carry with a stronger stride bob and returns to the shoulder when the player aims
+- **THEN** the rifle drops into a running carry with a stronger but unhurried stride bob and returns to the shoulder when the player aims
 
 ### Requirement: Moving optic
 
-While scoped, the lens, housing and reticle SHALL move with the weapon's motion, while the blurred surroundings stay with the world. The reticle SHALL continue to mark the actual aim point.
+While scoped, the lens, housing and reticle SHALL move with the rifle model, including its stride sway and recoil, while the blurred surroundings stay with the world. The reticle SHALL continue to mark the actual aim point.
 
 #### Scenario: Walk while aimed
 
 - **WHEN** a scoped player walks forward
 - **THEN** the optic and the rifle below it move together
 - **AND** the correction point, when held, stays aligned to the lens
+
+#### Scenario: Fire while aimed
+
+- **WHEN** a scoped player fires
+- **THEN** the optic kicks up with the rifle and starts settling before the bolt takes the sight down
 
 ### Requirement: Physical eliminations
 

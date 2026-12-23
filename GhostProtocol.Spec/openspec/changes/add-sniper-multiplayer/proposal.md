@@ -16,6 +16,10 @@ The [game concept](../../../../CONCEPT.md) calls for quick multiplayer firefight
 - Make eliminations land immediately and read physically: a ragdoll that tumbles down slopes, a quick fall for the victim and a shorter wait to respawn.
 - Animate each weapon from server timers: bolt work after every rifle shot, a full magazine change, a lowered sprint carry and a scope that moves with the rifle.
 - Redraw magazines with the rear of the brass visible. Default new rooms to Free for All and highlight the viewer's own scoreboard row.
+- Spread bunkered spawns along every edge and scatter the opening. Send bots to rated sniper positions toward the middle, each to its own spot, and slow Easy bots down.
+- Take the shooter off the scope to work the bolt, let rifle rounds pass through players, and keep jumps on their take-off path.
+- Hold the rifle level, keep it visible with the pistol drawn, calm the sprint, move the optic with recoil, thicken the eyepiece and show the aid as the predicted impact point.
+- Keep browser tests out of the publishing workflow; the image build still runs the simulation checks.
 - Serve the browser client and authoritative matches from one deployable application.
 
 ## Capabilities

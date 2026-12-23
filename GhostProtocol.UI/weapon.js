@@ -226,6 +226,7 @@ export function weapon() {
 
   const reloadPose = { position: [-0.08, -0.05, 0], rotation: [0.55, 0.1, -0.4] };
   root.reloadPose = reloadPose;
+  const still = { position: new T.Vector3(), rotation: new T.Euler() };
   const reachM = [0.091, -0.06, 0.125];
   const offsetM = (dx, dy, dz) => [reachM[0] + dx, reachM[1] + dy, reachM[2] + dz];
   const handKeys = [
@@ -258,22 +259,26 @@ export function weapon() {
 
     // Rifle reload: roll the magazine well toward the shooter, swap magazines, bring it back down.
     const lift = rl > 0 ? seg(rl, 0, 0.16) * (1 - seg(rl, 0.8, 0.99)) : 0;
-    // At the hip the rifle is canted so its underside, and the magazine, face the shooter.
-    const cant = (1 - shoulder) * (1 - sp) * (1 - lift);
-    const swing = Math.sin(s.walk * 3);
+    // With the pistol out the left hand keeps the rifle low on the left; it lets go to seat a pistol magazine.
+    const freed = pl > 0 ? seg(pl, 0.26, 0.36) * (1 - seg(pl, 0.8, 0.92)) : 0;
+    const rsp = sp * (1 - s.swap);
+    const swing = s.walk;
     const [rpx, rpy, rpz] = reloadPose.position,
       [rrx, rry, rrz] = reloadPose.rotation;
     rifle.position.set(
-      0.213 * (1 - shoulder) - 0.49 * s.swap + rpx * lift - 0.04 * sp,
-      -0.174 + 0.015 * shoulder - 0.09 * s.swap - 0.02 * s.prone + rpy * lift - 0.075 * sp + 0.05 * cant,
-      -0.185 + 0.19 * shoulder + rpz * lift + 0.01 * sp
+      0.213 * (1 - shoulder) - 0.46 * s.swap + rpx * lift - 0.04 * rsp,
+      -0.174 + 0.015 * shoulder - 0.08 * s.swap - 0.06 * freed - 0.02 * s.prone + rpy * lift - 0.075 * rsp,
+      -0.185 + 0.19 * shoulder + 0.06 * s.swap + rpz * lift + 0.01 * rsp
     );
     rifle.rotation.set(
-      0.13 * s.kick - 0.35 * s.swap + rrx * lift + 0.32 * sp,
-      0.095 * (1 - shoulder) - 0.35 * s.swap + rry * lift + 0.55 * sp,
-      0.12 * s.swap - 0.3 * cant + rrz * lift + (-0.14 + 0.05 * swing) * sp
+      0.13 * s.kick - 0.3 * s.swap - 0.1 * freed + rrx * lift + 0.32 * rsp,
+      0.095 * (1 - shoulder) - 0.04 * s.swap + rry * lift + 0.55 * rsp,
+      0.55 * s.swap + rrz * lift + (-0.14 + 0.05 * swing) * rsp
     );
-    rifle.visible = s.swap < 0.98;
+    lhand.visible = freed < 0.5;
+    still.position.copy(rifle.position);
+    still.rotation.copy(rifle.rotation);
+    still.rotation.x -= 0.13 * s.kick;
     const hand = rl > 0 ? path(handKeys, rl) : [0, 0, 0];
     lhand.position.set(...hand);
     // The hand cups the front of the magazine so its cartridge heads face the shooter.
@@ -343,8 +348,15 @@ export function weapon() {
     slide.position.z = (s.sidearm === 0 && !(pl > 0.78) ? 1 : s.kick ** 4) * 0.044;
     pistol.visible = s.swap > 0.01;
 
-    const amplify = 1 + 2.4 * sp + 1.5 * s.ads;
+    const amplify = 1 + 1.8 * sp + 1.5 * s.ads;
     root.position.set(s.walk * 0.009 * amplify, s.bob * 0.011 * amplify, s.kick * 0.04);
+  };
+  // Where the optic sits now, and where it would sit without recoil or the carry sway.
+  const SIGHT = new T.Vector3(0, 0.105, -0.54);
+  root.sight = (actual, rest) => {
+    root.updateMatrixWorld(true);
+    rifle.localToWorld(actual.copy(SIGHT));
+    rest.copy(SIGHT).applyEuler(still.rotation).add(still.position);
   };
   return root;
 }

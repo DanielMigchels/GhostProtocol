@@ -1532,12 +1532,16 @@ dd {
   width: 72vmin;
   height: 72vmin;
   border-radius: 50%;
-  border: 1.45vmin solid #131614;
+  border: 1.6vmin solid #131614;
+  /* Eyepiece housing: lit lip, rubber eyecup, a worn outer rim, then shade falling off around it. */
   box-shadow:
-    0 0 0 0.3vmin #444639,
-    0 0 0 0.95vmin #171914,
-    0 0 3vmin 1vmin #000b,
-    inset 0 0 5vmin #000b;
+    0 0 0 0.35vmin #4a4c3e,
+    0 0 0 1.2vmin #1a1c17,
+    0 0 0 4.4vmin #0e100d,
+    0 0 0 4.85vmin #34372c,
+    0 0 0 5.6vmin #0a0b09,
+    0 0 4vmin 5.6vmin #000a,
+    inset 0 0 6vmin 0.6vmin #000d;
   --line: #161712;
 }
 #scope:before,

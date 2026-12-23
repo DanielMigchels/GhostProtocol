@@ -20,6 +20,11 @@ export const inside = (map, x, z, r = 0) =>
   Math.abs(z) <= map.depth - r &&
   (Math.abs(z) <= 50 - r || Math.abs(x) <= 36 - r);
 export const vec = (p) => new T.Vector3(p.x, p.y, p.z);
+// Rifle bolt timing, matching the server: the sight stays up briefly, then the bolt is worked off the scope.
+export const BOLT = { hold: 0.18, cycle: 0.8, length: 0.98 };
+// 0 to 1 through the bolt work from the seconds of bolt left, 0 while the sight is still up, 1 when done.
+export const boltCycle = (left) =>
+  left > 0 ? clamp((BOLT.length - left - BOLT.hold) / BOLT.cycle, 0, 1) : 1;
 export const cube = new T.BoxGeometry(),
   ball = new T.IcosahedronGeometry(0.5, 1);
 export const tube = new T.CylinderGeometry(0.5, 0.5, 1, 12);
@@ -96,9 +101,21 @@ export function soldier() {
     part(s > 0 ? rarm : chest, s * 0.28, 0.39, -0.49, 0.17, 0.18, 0.27, 0x242920, ball);
   }
   const rifle = group(chest, 0.16, 0.58, -0.53);
-  part(rifle, 0, 0, 0, 0.1, 0.13, 0.88, 0x523824);
-  part(rifle, 0, 0.05, -0.43, 0.045, 0.7, 0.045, 0x191b19, tube, Math.PI / 2);
-  part(rifle, 0, 0.14, 0.02, 0.088, 0.36, 0.088, 0x141918, tube, Math.PI / 2);
+  const rifleParts = (g) => {
+    part(g, 0, 0, 0, 0.1, 0.13, 0.88, 0x523824);
+    part(g, 0, 0.05, -0.43, 0.045, 0.7, 0.045, 0x191b19, tube, Math.PI / 2);
+    part(g, 0, 0.14, 0.02, 0.088, 0.36, 0.088, 0x141918, tube, Math.PI / 2);
+  };
+  rifleParts(rifle);
+  // With the pistol drawn the rifle hangs diagonally across the back, muzzle over the left shoulder.
+  const slung = group(chest, 0, 0.42, 0.4);
+  slung.rotation.order = 'ZYX';
+  slung.rotation.set(Math.PI / 2, 0, 0.72);
+  rifleParts(slung);
+  part(slung, 0, -0.07, -0.05, 0.022, 0.012, 1.05, 0x2b2a1f);
+  const sidearm = group(chest, 0.15, 0.55, -0.68);
+  part(sidearm, 0, 0.035, -0.04, 0.045, 0.05, 0.2, 0x2a2e2b);
+  part(sidearm, 0, -0.045, 0.03, 0.042, 0.11, 0.055, 0x353a30, cube, -0.25);
   const fibers = [],
     tones = [0x56543b, 0x303826, 0x747049, 0x6a623f, 0x3c412c, 0x89805b, 0x51502e];
   for (let i = 0; i < 490; i++) {
@@ -131,7 +148,8 @@ export function soldier() {
   suit.pose = (o, time, friend) => {
     patch.visible = friend;
     chest.rotation.z = o.flinch ? 0.24 : 0;
-    rifle.scale.z = o.pistol ? 0.29 : 1;
+    rifle.visible = !o.pistol;
+    slung.visible = sidearm.visible = o.pistol;
     chest.rotation.x = o.eyeHeight < 0.8 ? -1.25 : o.pitch * 0.6;
     gear.scale.y = o.eyeHeight < 0.8 ? 0.45 : o.eyeHeight / 1.65;
     gear.position.y = o.eyeHeight < 0.8 ? -0.045 : 0;
@@ -142,8 +160,8 @@ export function soldier() {
       legs[1].rotation.x = 0.3;
     }
     // Draw the rifle hand back to the bolt and push it forward again.
-    const c = o.pistol || !o.bolt ? 0 : 1 - o.bolt / 0.92;
-    const work = c > 0.18 && c < 0.78 ? Math.sin(((c - 0.18) / 0.6) * Math.PI) : 0;
+    const c = o.pistol ? 1 : boltCycle(o.bolt);
+    const work = c > 0.08 && c < 0.92 ? Math.sin(((c - 0.08) / 0.84) * Math.PI) : 0;
     rarm.position.set(-0.07 * work, 0.05 * work, 0.2 * work);
     rarm.rotation.z = 0.2 * work;
     suit.rotation.y = -o.yaw;

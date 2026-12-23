@@ -34,7 +34,7 @@ Players SHALL be able to walk, sprint, crouch, go prone and begin aiming directl
 
 ### Requirement: Bolt cycle and ammunition
 
-An accepted rifle shot SHALL consume one loaded round, produce recoil and automatically cycle the bolt with a distinct sound. The player SHALL be able to stay aimed or move during the cycle. No shot SHALL fire while cycling or empty. Reloading SHALL respect the five-round capacity.
+An accepted rifle shot SHALL consume one loaded round, produce recoil and automatically cycle the bolt with a distinct sound. The player SHALL be able to move during the cycle. No shot SHALL fire while cycling or empty. Reloading SHALL respect the five-round capacity.
 
 #### Scenario: Rapid follow-up
 
@@ -47,6 +47,16 @@ An accepted rifle shot SHALL consume one loaded round, produce recoil and automa
 - **WHEN** the fifth shot leaves the rifle empty and the player presses fire
 - **THEN** no projectile appears and the loaded count stays at zero
 - **AND** a completed reload with sufficient ammunition restores five rounds
+
+### Requirement: Off the scope for the bolt
+
+The sight SHALL stay up briefly after a rifle shot so the shooter can watch the impact. The server SHALL then take the shooter off the scope to work the bolt and SHALL NOT allow aiming until the bolt closes. If aim is still held, the scope SHALL rise again after the cycle and need a fresh settle.
+
+#### Scenario: No endless hardscope
+
+- **WHEN** a player keeps aim held through several shots
+- **THEN** after each shot the scope stays up only briefly, comes down for the bolt and returns when the bolt closes
+- **AND** no two shots are taken without the scope coming down between them
 
 ### Requirement: Jumping
 
@@ -61,6 +71,15 @@ A player on the ground SHALL be able to jump, including while sprinting or aimin
 
 - **WHEN** a player jumps toward a wall taller than the jump
 - **THEN** the player stays on the open side of the wall
+
+### Requirement: Committed jumps
+
+A jump SHALL keep the horizontal velocity the player had at take-off until landing. Movement keys and turning SHALL NOT steer it in the air, and meeting a wall SHALL stop only the blocked part of the motion.
+
+#### Scenario: Turn in the air
+
+- **WHEN** a sprinting player jumps, then releases the keys, presses another direction and turns around
+- **THEN** the player lands where the take-off velocity and gravity carry them
 
 ### Requirement: Exertion
 
@@ -104,9 +123,23 @@ A valid direct head or torso hit from the rifle SHALL be lethal. A single limb h
 - **WHEN** a rifle round hits an opponent directly in the head or torso
 - **THEN** the opponent enters the death state once and the active mode resolves the score
 
+### Requirement: Rifle penetration
+
+A rifle round SHALL pass through players and hit each player along its path, in order, until it meets terrain or solid cover. Each hit SHALL apply its own damage, and a round SHALL hit a given player at most once. A pistol round SHALL stop at the first player it hits.
+
+#### Scenario: Two in a line
+
+- **WHEN** a rifle round hits two opponents standing one behind the other in the open
+- **THEN** both take a rifle hit and a lethal hit on each counts as a separate kill
+
+#### Scenario: Pistol in the same line
+
+- **WHEN** a pistol round hits the nearer of the same two opponents
+- **THEN** only the nearer opponent is damaged
+
 ### Requirement: Optional pistol
 
-Unless the host disables the pistol, Q or scrolling in either direction SHALL switch weapons subject to the shared switch cooldown. Drawing the pistol SHALL lower the rifle to the left in the left hand and bring up the pistol in the right, keeping both visible. Only the active weapon SHALL fire.
+Unless the host disables the pistol, Q or scrolling in either direction SHALL switch weapons subject to the shared switch cooldown. Drawing the pistol SHALL lower the rifle to the left in the left hand and bring up the pistol in the right, keeping both visible in first person. Other players SHALL see the rifle slung across the back and the pistol in hand. Only the active weapon SHALL fire.
 
 #### Scenario: Rifle-only room
 
@@ -118,3 +151,8 @@ Unless the host disables the pistol, Q or scrolling in either direction SHALL sw
 - **WHEN** a player with three loaded rifle rounds draws the enabled pistol
 - **THEN** the player sees both weapons and can inspect the pistol magazine
 - **AND** firing the pistol and returning to the rifle leaves three rifle rounds
+
+#### Scenario: Seen with the pistol out
+
+- **WHEN** an opponent watches a player who has drawn the pistol
+- **THEN** the opponent sees the rifle on the player's back and a pistol in the hand

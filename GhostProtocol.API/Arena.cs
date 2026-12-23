@@ -1,13 +1,23 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 record Block(float X, float Z, float W, float D, float Bottom, float Top, string Kind)
 {
     public bool Overlaps(float x, float z, float margin) =>
         MathF.Abs(x - X) < W / 2 + margin && MathF.Abs(z - Z) < D / 2 + margin;
 
+    public bool Overlaps(Block o, float margin) =>
+        MathF.Abs(o.X - X) < (W + o.W) / 2 + margin && MathF.Abs(o.Z - Z) < (D + o.D) / 2 + margin;
+
     public float Hit(Vector3 origin, Vector3 direction, float length) =>
         Arena.BoxHit(origin, direction, new(X - W / 2, Bottom, Z - D / 2), new(X + W / 2, Top, Z + D / 2), length);
 }
+
+// A bunkered start on the boundary, facing out of its open end.
+record SpawnPoint(Vector3 Position, float Yaw, Vector3 Inward);
+
+// A firing position with long sightlines and the ground it overlooks.
+record Vantage(Vector3 Position, Vector3 Watch, float Score);
 
 sealed class Arena
 {
@@ -24,7 +34,9 @@ sealed class Arena
     public int Right { get; }
     public int Depth { get; }
     public List<Block> Blocks { get; } = [];
-    public List<Vector3> Spawns { get; } = [];
+    public List<SpawnPoint> Spawns { get; } = [];
+    [JsonIgnore] public List<Vantage> Vantages { get; } = [];
+    [JsonIgnore] public Vector3 Centre => Feet((Left + Right) / 2f, 0);
 
     // Identical height field in the renderer, movement prediction and projectile tests.
     static float Hill(float x, float z, float height)
@@ -61,14 +73,6 @@ sealed class Arena
 
             foreach (int s in new[] { -1, 1 })
             {
-                int edge = section == 0 ? Depth : 50;
-                foreach (int lane in new[] { -31, -20, -9, 2, 13, 24 })
-                {
-                    int x = lane * s;
-                    Spawns.Add(Feet(c + x + 2 * s, s * (edge - 5)));
-                    Add(x, s * (edge - 9), 7, 1.4f, 4.6f, "bunker");
-                    Add(x - 3 * s, s * (edge - 6), 1.4f, 6, 4.6f, "bunker");
-                }
                 if (section == -1)
                 {
                     foreach (int side in new[] { -1, 1 })
@@ -111,7 +115,82 @@ sealed class Arena
             }
             if (section == -1) Add(0, 0, 34, 40, 7, "roof");
         }
+        BuildSpawns();
         BuildNavigation();
+        BuildVantages();
+    }
+
+    // The playable outline corner by corner; Large adds the northern and southern extensions.
+    Vector2[] Outline() => Depth > 50
+        ? [new(Left, -50), new(-36, -50), new(-36, -Depth), new(36, -Depth), new(36, -50), new(Right, -50),
+            new(Right, 50), new(36, 50), new(36, Depth), new(-36, Depth), new(-36, 50), new(Left, 50)]
+        : [new(Left, -Depth), new(Right, -Depth), new(Right, Depth), new(Left, Depth)];
+
+    // Ring every edge with bunkered starts that open towards the middle of their edge, so corners stay clear.
+    // A slot that clashes with scenery tries nearby positions and the other orientation.
+    void BuildSpawns()
+    {
+        var corners = Outline();
+        for (int i = 0; i < corners.Length; i++)
+        {
+            Vector2 a = corners[i], b = corners[(i + 1) % corners.Length];
+            float length = Vector2.Distance(a, b);
+            var along = (b - a) / length;
+            var inward = new Vector2(-along.Y, along.X);
+            var middle = (a + b) / 2;
+            if (!Inside(middle.X + inward.X, middle.Y + inward.Y)) inward = -inward;
+            int count = (int)MathF.Ceiling((length - 26) / 12) + 1;
+            for (int k = 0; k < count; k++)
+            {
+                float slot = count == 1 ? length / 2 : 13 + k * (length - 26) / (count - 1);
+                bool Place()
+                {
+                    foreach (float shift in new[] { 0f, 3, -3, 6, -6 })
+                        foreach (bool flip in new[] { false, true })
+                        {
+                            float offset = slot + shift;
+                            var open = along * ((offset <= length / 2) != flip ? 1 : -1);
+                            if (offset >= 9 && offset <= length - 9 && TryBunker(a + along * offset + inward * 5, inward, open, along))
+                                return true;
+                        }
+                    return false;
+                }
+                Place();
+            }
+        }
+        // A later bunker can stand in an earlier exit; keep only starts with a clear run out.
+        Spawns.RemoveAll(s => !Exits(s));
+    }
+
+    bool Exits(SpawnPoint s)
+    {
+        var p = s.Position;
+        for (int i = 0; i < 30; i++) p = Move(p, MathF.Sin(s.Yaw) * 8.8f / 30, -MathF.Cos(s.Yaw) * 8.8f / 30);
+        return Vector3.Dot(p - s.Position, s.Inward) >= 6.5f;
+    }
+
+    bool TryBunker(Vector2 at, Vector2 inward, Vector2 open, Vector2 along)
+    {
+        Block Wall(Vector2 centre, float wide, float deep)
+        {
+            bool level = MathF.Abs(along.X) > .5f;
+            float y = Ground(centre.X, centre.Y);
+            return new(centre.X, centre.Y, level ? wide : deep, level ? deep : wide, y - 5, y + 4.6f, "bunker");
+        }
+        Block[] walls = [Wall(at - open * 2 + inward * 4, 7, 1.4f), Wall(at - open * 5 + inward, 1.4f, 6)];
+        if (!Clear(at.X, at.Y, .6f) || walls.Any(w => Blocks.Any(o => o.Overlaps(w, .8f))) ||
+            Spawns.Any(s => Vector2.DistanceSquared(new(s.Position.X, s.Position.Z), at) < 81))
+            return false;
+        var facing = MathF.Cos(.69f) * inward + MathF.Sin(.69f) * open;
+        var spawn = new SpawnPoint(Feet(at.X, at.Y), MathF.Atan2(facing.X, -facing.Y), new(inward.X, 0, inward.Y));
+        Blocks.AddRange(walls);
+        if (!Exits(spawn))
+        {
+            Blocks.RemoveRange(Blocks.Count - 2, 2);
+            return false;
+        }
+        Spawns.Add(spawn);
+        return true;
     }
 
     public bool Inside(float x, float z, float margin = 0) =>
@@ -195,6 +274,44 @@ sealed class Arena
     {
         if (Right - Left > 72 && random.Next(3) == 0) return nodes[random.Next(nodes.Count)];
         return Feet((Left + Right) / 2 + random.Next(-18, 19), random.Next(-25, 26));
+    }
+
+    // Rate walkable points on a 6 m grid by how much open ground a crouched shooter can watch from them,
+    // with a bonus for nearby cover and height, and keep the best ones spread out.
+    void BuildVantages()
+    {
+        float step = Depth > 50 ? 18 : 14;
+        var probes = new List<Vector3>();
+        for (float x = Left + step / 2; x < Right; x += step)
+            for (float z = -Depth + step / 2; z < Depth; z += step)
+                if (Clear(x, z, 1)) probes.Add(Feet(x, z) + Vector3.UnitY * 1.2f);
+        var candidates = nodes.Where(n => ((int)n.X - Left - 1) % 6 == 0 && ((int)n.Z + Depth - 1) % 6 == 0 &&
+            Spawns.All(s => Vector3.DistanceSquared(s.Position, n) > 196)).ToArray();
+        var rated = new Vantage?[candidates.Length];
+        Parallel.For(0, candidates.Length, i =>
+        {
+            var spot = candidates[i];
+            var eye = spot + Vector3.UnitY * 1.13f;
+            float sight = 0;
+            var watch = Vector3.Zero;
+            foreach (var probe in probes)
+            {
+                float distance = Vector3.Distance(eye, probe);
+                if (distance < 15 || distance > 200 || !Sight(eye, probe)) continue;
+                float weight = distance is > 30 and < 150 ? 1 : .5f;
+                sight += weight;
+                watch += probe * weight;
+            }
+            if (sight == 0) return;
+            bool cover = Blocks.Any(b => b.Kind != "roof" && b.Overlaps(spot.X, spot.Z, 2.5f));
+            rated[i] = new(spot, watch / sight, sight * (cover ? 1.25f : 1) + spot.Y * .15f);
+        });
+        int limit = (Right - Left) / 72 * 8 + (Depth > 50 ? 8 : 0);
+        foreach (var v in rated.OfType<Vantage>().OrderByDescending(v => v.Score))
+        {
+            if (Vantages.Count == limit) break;
+            if (Vantages.All(o => Vector3.DistanceSquared(o.Position, v.Position) > 100)) Vantages.Add(v);
+        }
     }
 
     public Queue<Vector3> Route(Vector3 from, Vector3 to)

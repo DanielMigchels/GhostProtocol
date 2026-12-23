@@ -57,14 +57,29 @@ Each section SHALL support a complete match with open long sightlines, shorter c
 - **THEN** each layout offers both a long-range duel and a short route between cover
 - **AND** a player holding the longest sightline cannot watch every alternate approach
 
-### Requirement: Safe spawn selection
+### Requirement: Perimeter spawns
 
-The server SHALL restrict spawns to the active layout, outside enemy sightlines and near routes into play. If every candidate is exposed, the server SHALL retry rather than place the player in direct view.
+Spawn points SHALL line every outer edge of the active layout. Each SHALL be sheltered by a low bunker that hides it from the interior and opens toward play. At round start, Free for All players SHALL be scattered around the edges rather than lined up, and each Team Deathmatch team SHALL start on its own half (Alpha south, Bravo north).
+
+#### Scenario: Every edge
+
+- **WHEN** the host selects any layout
+- **THEN** spawn bunkers sit along its north, south, east and west edges, including the ends of the Large cross
 
 #### Scenario: Full lobby
 
 - **WHEN** twelve players start a Free for All on any layout
-- **THEN** all spawn in separate protected positions and can sprint straight ahead for one second through the exit
+- **THEN** all spawn in separate protected positions around at least three sides of the layout, no two within 10 m
+- **AND** each can sprint straight ahead for one second out of the bunker and into the layout
+
+#### Scenario: Team start
+
+- **WHEN** a Team Deathmatch begins
+- **THEN** Alpha starts on the southern half and Bravo on the northern half
+
+### Requirement: Safe spawn selection
+
+The server SHALL pick an unoccupied spawn out of every enemy's sight and at least 10 m from enemies, preferring points far from opponents and from where the player last died. If every candidate is exposed, the server SHALL retry rather than place the player in direct view.
 
 #### Scenario: One spawn is watched
 

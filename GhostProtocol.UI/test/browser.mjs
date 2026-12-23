@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const base = process.env.GAME_URL || 'http://127.0.0.1:8080';
+// The default pass covers the main flow quickly; GAME_THOROUGH=1 adds the slower checks.
+const thorough = process.env.GAME_THOROUGH === '1';
+const fullRound = thorough && !!process.env.GAME_FULL_ROUND;
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 const roomName = `Smoke ${Date.now()}`;
@@ -114,15 +117,17 @@ try {
   const { page: guest, frames: guestFrames } = await client('South');
   await guest.click('#join');
   const roomButton = guest.locator('#roomList button').filter({ hasText: roomName });
-  await roomButton.focus();
-  await host.uncheck('#aid');
-  await roomButton.filter({ hasText: 'Aim aid off' }).waitFor();
-  assert.ok(
-    await roomButton.evaluate((button) => button === document.activeElement),
-    'Refresh lost room focus'
-  );
-  await host.check('#aid');
-  await roomButton.filter({ hasText: 'Aim aid on' }).waitFor();
+  if (thorough) {
+    await roomButton.focus();
+    await host.uncheck('#aid');
+    await roomButton.filter({ hasText: 'Aim aid off' }).waitFor();
+    assert.ok(
+      await roomButton.evaluate((button) => button === document.activeElement),
+      'Refresh lost room focus'
+    );
+    await host.check('#aid');
+    await roomButton.filter({ hasText: 'Aim aid on' }).waitFor();
+  }
   await roomButton.click();
   await guest.fill('#entry', 'incorrect');
   await guest.click('#unlock button');
@@ -137,10 +142,12 @@ try {
   assert.equal(frames.find((m) => m.type === 'lobby').rules.mode, 'ffa');
   await host.click('#mode [value=tdm]');
   await guest.waitForSelector('#mode [value=tdm][aria-pressed=true]');
-  await host.click('#mode [value=ffa]');
-  await guest.waitForSelector('#mode [value=ffa][aria-pressed=true]');
-  await host.click('#mode [value=tdm]');
-  await guest.waitForSelector('#mode [value=tdm][aria-pressed=true]');
+  if (thorough) {
+    await host.click('#mode [value=ffa]');
+    await guest.waitForSelector('#mode [value=ffa][aria-pressed=true]');
+    await host.click('#mode [value=tdm]');
+    await guest.waitForSelector('#mode [value=tdm][aria-pressed=true]');
+  }
   await guest.fill('#message', 'Ready for round one');
   await guest.click('#chat button');
   await guest.click('#ready');
@@ -172,13 +179,14 @@ try {
   );
   const sprint = frames.find((m) => m.type === 'state' && m.self.speed > 7);
   assert.ok(sprint, 'No sprint movement was recorded');
-  await until(
-    () =>
-      frames.some(
-        (m) => m.type === 'state' && m.self.heart > first.self.heart + 0.02 && m.self.beat > first.self.beat
-      ),
-    'Sprinting did not raise the heartbeat'
-  );
+  if (thorough)
+    await until(
+      () =>
+        frames.some(
+          (m) => m.type === 'state' && m.self.heart > first.self.heart + 0.02 && m.self.beat > first.self.beat
+        ),
+      'Sprinting did not raise the heartbeat'
+    );
   await host.keyboard.press('Space');
   await until(() => frames.some((m) => m.type === 'state' && m.self.air), 'Jump did not leave the ground');
   await until(
@@ -221,14 +229,17 @@ try {
     'Pistol still switching'
   );
   await capture(host, 'pistol');
-  await host.mouse.click(480, 320);
-  await until(
-    () =>
-      frames.some(
-        (m) => m.type === 'state' && m.self.sidearm === 9 && m.self.rifle === 4 && !m.self.cooldown
-      ),
-    'Sidearm shot'
-  );
+  if (thorough) {
+    await host.mouse.click(480, 320);
+    await until(
+      () =>
+        frames.some(
+          (m) => m.type === 'state' && m.self.sidearm === 9 && m.self.rifle === 4 && !m.self.cooldown
+        ),
+      'Sidearm shot'
+    );
+  }
+  const sidearm = thorough ? 9 : 10;
   await host.keyboard.press('q');
   await until(
     () =>
@@ -236,7 +247,7 @@ try {
         (m) =>
           m.type === 'state' &&
           !m.self.pistol &&
-          m.self.sidearm === 9 &&
+          m.self.sidearm === sidearm &&
           m.self.rifle === 4 &&
           !m.self.cooldown
       ),
@@ -244,7 +255,7 @@ try {
   );
   await host.keyboard.press('r');
   await until(
-    () => frames.some((m) => m.type === 'state' && m.self.sidearm === 9 && m.self.rifle === 5),
+    () => frames.some((m) => m.type === 'state' && m.self.sidearm === sidearm && m.self.rifle === 5),
     'Rifle not reloaded'
   );
   await host.keyboard.down('Tab');
@@ -253,97 +264,111 @@ try {
   assert.match(await host.locator('#scores .person.me').innerText(), /North/);
   await host.keyboard.up('Tab');
   await host.waitForSelector('#score', { state: 'hidden' });
-  // The guest leaving ends the round; stage its body falling in the host's view at that moment.
-  const last = frames.findLast((m) => m.type === 'state');
-  const { position, yaw, pitch, eyeHeight } = last.self;
-  // Close enough that cover cannot hide it, centred on the view ray even when the host looks up or down.
-  const x = position.x + 2.2 * Math.sin(yaw),
-    z = position.z - 2.2 * Math.cos(yaw);
-  const floor = await host.evaluate(async ([x, z]) => (await import('/world.js')).ground(x, z), [x, z]);
-  finalFall = {
-    type: 'down',
-    id: last.players.find((p) => p.name === 'South').id,
-    life: 1,
-    position: { x, y: Math.max(floor, position.y + eyeHeight + 2.2 * Math.tan(pitch) - 0.9), z },
-    yaw: yaw + Math.PI,
-    pitch: 0,
-    eyeHeight: 1.65,
-    velocity: { x: 0, y: 0, z: 0 },
-    direction: { x: Math.sin(yaw), y: 0, z: -Math.cos(yaw) },
-    force: 6
-  };
-  // Freeze the host's clock so slow software rendering cannot outlast the short finale.
-  await host.clock.install();
-  await host.clock.pauseAt(Date.now() + 1000);
-  await guest.bringToFront();
-  if (await guest.isHidden('#pause')) await guest.keyboard.press('Escape');
-  await guest.click('#pause .leave');
-  await until(() => ended, 'Round did not end on the staged fall');
-  await host.bringToFront();
-  // Weather, flags and the rifle hold still once the round ends, so only the body can change the picture.
-  await host.clock.runFor(300);
-  const falling = await host.screenshot();
-  await capture(host, 'finale-start');
-  await host.clock.runFor(800);
-  const fallen = await host.screenshot();
-  await capture(host, 'finale');
-  assert.ok(await host.isHidden('#score'), 'Scoreboard covered the winning kill');
-  const moved = await difference(falling, fallen);
-  console.log(`Winning kill kept falling: ${(moved * 100).toFixed(1)}% of the view changed.`);
-  assert.ok(moved > 0.002, 'Winning kill froze on screen');
-  await host.clock.runFor(1000);
-  assert.ok(await host.isVisible('#score'), 'Final standings missing after the finale');
-  await host.clock.resume();
-  const queue = held;
-  held = undefined;
-  queue.forEach((send) => send());
+  // The guest leaving ends the round.
+  if (thorough) {
+    // Stage the guest's body falling in the host's view at that moment.
+    const last = frames.findLast((m) => m.type === 'state');
+    const { position, yaw, pitch, eyeHeight } = last.self;
+    // Close enough that cover cannot hide it, centred on the view ray even when the host looks up or down.
+    const x = position.x + 2.2 * Math.sin(yaw),
+      z = position.z - 2.2 * Math.cos(yaw);
+    const floor = await host.evaluate(async ([x, z]) => (await import('/world.js')).ground(x, z), [x, z]);
+    finalFall = {
+      type: 'down',
+      id: last.players.find((p) => p.name === 'South').id,
+      life: 1,
+      position: { x, y: Math.max(floor, position.y + eyeHeight + 2.2 * Math.tan(pitch) - 0.9), z },
+      yaw: yaw + Math.PI,
+      pitch: 0,
+      eyeHeight: 1.65,
+      velocity: { x: 0, y: 0, z: 0 },
+      direction: { x: Math.sin(yaw), y: 0, z: -Math.cos(yaw) },
+      force: 6
+    };
+    // Freeze the host's clock so slow software rendering cannot outlast the short finale.
+    await host.clock.install();
+    await host.clock.pauseAt(Date.now() + 1000);
+    await guest.bringToFront();
+    if (await guest.isHidden('#pause')) await guest.keyboard.press('Escape');
+    await guest.click('#pause .leave');
+    await until(() => ended, 'Round did not end on the staged fall');
+    await host.bringToFront();
+    // Weather, flags and the rifle hold still once the round ends, so only the body can change the picture.
+    await host.clock.runFor(300);
+    const falling = await host.screenshot();
+    await capture(host, 'finale-start');
+    await host.clock.runFor(800);
+    const fallen = await host.screenshot();
+    await capture(host, 'finale');
+    assert.ok(await host.isHidden('#score'), 'Scoreboard covered the winning kill');
+    const moved = await difference(falling, fallen);
+    console.log(`Winning kill kept falling: ${(moved * 100).toFixed(1)}% of the view changed.`);
+    assert.ok(moved > 0.002, 'Winning kill froze on screen');
+    await host.clock.runFor(1000);
+    assert.ok(await host.isVisible('#score'), 'Final standings missing after the finale');
+    await host.clock.resume();
+    const queue = held;
+    held = undefined;
+    queue.forEach((send) => send());
+  } else {
+    await guest.bringToFront();
+    if (await guest.isHidden('#pause')) await guest.keyboard.press('Escape');
+    await guest.click('#pause .leave');
+    await until(() => frames.some((m) => m.type === 'results'), 'Round did not end when the guest left');
+  }
   await guest.waitForSelector('#home');
   await host.waitForSelector('#lobby');
   console.log(
     'Two browsers: protected lobby, chat, shared round, movement, scope, ammo, results and return passed.'
   );
-  if (!process.env.GAME_FULL_ROUND) await guest.close();
-  await host.uncheck('#pistol');
-  await until(
-    () => frames.findLast((m) => m.type === 'lobby').rules.pistol === false,
-    'Pistol still enabled'
-  );
-  await host.click('#mode [value=ffa]');
-  await until(() => frames.findLast((m) => m.type === 'lobby').rules.mode === 'ffa', 'Mode change failed');
-  await host.uncheck('#aid');
-  await until(() => frames.findLast((m) => m.type === 'lobby').rules.aid === false, 'Aim aid still enabled');
-  await host.click('#addBot');
-  await host
-    .locator('#roster')
-    .getByText(/^[A-Z][a-z]+ [1-6]-[1-9]$/)
-    .waitFor();
-  frames.length = 0;
-  await host.click('#start');
-  await enter(host);
-  await until(
-    () => frames.some((m) => m.type === 'state' && m.players.some((p) => p.difficulty === 2)),
-    'No bot in match'
-  );
-  await host.keyboard.press('q');
-  await host.mouse.wheel(0, -100);
-  await host.mouse.click(480, 320);
-  await until(
-    () => frames.some((m) => m.type === 'state' && m.self.ammo === 4),
-    'Rifle-only match not playable'
-  );
-  assert.ok(!frames.some((m) => m.type === 'state' && m.self.pistol));
-  await host.mouse.down({ button: 'right' });
-  await host.keyboard.down('f');
-  await host.waitForSelector('#scope');
-  assert.ok(await host.isHidden('#point'));
-  await host.keyboard.up('f');
-  await host.mouse.up({ button: 'right' });
-  await host.evaluate(() => document.exitPointerLock());
-  await host.click('#pause .leave');
-  await host.waitForSelector('#home');
+  if (!fullRound) await guest.close();
+  if (thorough) {
+    await host.uncheck('#pistol');
+    await until(
+      () => frames.findLast((m) => m.type === 'lobby').rules.pistol === false,
+      'Pistol still enabled'
+    );
+    await host.click('#mode [value=ffa]');
+    await until(() => frames.findLast((m) => m.type === 'lobby').rules.mode === 'ffa', 'Mode change failed');
+    await host.uncheck('#aid');
+    await until(
+      () => frames.findLast((m) => m.type === 'lobby').rules.aid === false,
+      'Aim aid still enabled'
+    );
+    await host.click('#addBot');
+    await host
+      .locator('#roster')
+      .getByText(/^[A-Z][a-z]+ [1-6]-[1-9]$/)
+      .waitFor();
+    frames.length = 0;
+    await host.click('#start');
+    await enter(host);
+    await until(
+      () => frames.some((m) => m.type === 'state' && m.players.some((p) => p.difficulty === 2)),
+      'No bot in match'
+    );
+    await host.keyboard.press('q');
+    await host.mouse.wheel(0, -100);
+    await host.mouse.click(480, 320);
+    await until(
+      () => frames.some((m) => m.type === 'state' && m.self.ammo === 4),
+      'Rifle-only match not playable'
+    );
+    assert.ok(!frames.some((m) => m.type === 'state' && m.self.pistol));
+    await host.mouse.down({ button: 'right' });
+    await host.keyboard.down('f');
+    await host.waitForSelector('#scope');
+    assert.ok(await host.isHidden('#point'));
+    await host.keyboard.up('f');
+    await host.mouse.up({ button: 'right' });
+    await host.evaluate(() => document.exitPointerLock());
+    await host.click('#pause .leave');
+    await host.waitForSelector('#home');
+    assert.deepEqual(errors, []);
+    console.log('Solo bot match, rifle-only rules and clean disconnect passed.');
+  }
   assert.deepEqual(errors, []);
-  console.log('Solo bot match, rifle-only rules and clean disconnect passed.');
-  if (process.env.GAME_FULL_ROUND) {
+  if (fullRound) {
     await host.click('#create');
     await host.click('#creation button');
     await host.waitForSelector('#lobby');

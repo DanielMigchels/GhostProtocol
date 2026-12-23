@@ -27,13 +27,18 @@ The game SHALL package only original work or freely reusable open assets with re
 
 ### Requirement: Publish the game image
 
-The repository's GitHub Actions publishing workflow SHALL build the Ghost Protocol application image and publish it to the intended registry using owner-provided secrets. Missing credentials or a failed build SHALL prevent a successful publication.
+The repository's GitHub Actions publishing workflow SHALL build the Ghost Protocol application image and publish it to the intended registry using owner-provided secrets. The image build SHALL run the simulation checks. Browser tests SHALL run locally rather than in the workflow. Missing credentials or a failed build SHALL prevent a successful publication.
 
 #### Scenario: Publish from main
 
 - **WHEN** the publish workflow runs on main with valid registry credentials and a successful build
 - **THEN** it publishes the Ghost Protocol image with a revision-specific tag and the latest tag
 - **AND** no unrelated project's image is updated
+
+#### Scenario: Failing simulation check
+
+- **WHEN** a simulation check fails during the image build
+- **THEN** the workflow stops without publishing an image
 
 #### Scenario: Credentials unavailable
 

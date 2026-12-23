@@ -69,6 +69,45 @@ var first = near.Position(.1f);
 var far = near.Position(.6f);
 Check(far.X > first.X && far.Y < first.Y && near.Position(.6f) == far, "Repeatable drift and drop");
 
+// Each rifle shot forces the scope down while the bolt is worked; a held aim returns afterwards.
+room.Start();
+var scoped = new Command("input", null, null, null, null, null, null, 0, a.Life, 0, 0, 0, 0, false, true, false, 0);
+room.Input(a, scoped);
+room.Fire(a);
+room.Tick(.1f);
+Check(a.Aiming && a.Ammo == 4, "The sight should stay up for a moment after the shot");
+room.Tick(.15f);
+room.Input(a, scoped);
+Check(!a.Aiming && a.Bolting(room.Time), "Working the bolt must take the shooter off the scope");
+for (int i = 0; i < 25; i++)
+{
+    room.Input(a, scoped);
+    room.Tick(1f / 30);
+}
+Check(a.Aiming && a.AimStart >= a.BoltUntil, "Held aim should return once the bolt closes");
+
+// A rifle round passes through one body into the next; a pistol round stops in the first.
+var line = new Room("Collateral", new Player("Marksman"), "", new Random(5)) { Rules = new("ffa", "west") };
+line.Players.AddRange([new Player("Front"), new Player("Back")]);
+var (marksman, front, back) = (line.Players[0], line.Players[1], line.Players[2]);
+void LineUp()
+{
+    line.Start();
+    marksman.Position = Arena.Feet(-72, 12);
+    front.Position = Arena.Feet(-72, 6);
+    back.Position = Arena.Feet(-72, 2);
+    marksman.Yaw = marksman.Pitch = 0;
+}
+LineUp();
+line.Fire(marksman);
+for (int i = 0; i < 3; i++) line.Tick(1f / 30);
+Check(!front.Alive && !back.Alive && marksman.Kills == 2, "Rifle rounds should pass through to a second target");
+LineUp();
+marksman.Pistol = true;
+line.Fire(marksman);
+for (int i = 0; i < 3; i++) line.Tick(1f / 30);
+Check(front.Health == 66 && back.Health == 100, "Pistol rounds should stop in the first target");
+
 // Observe the same unobstructed encounter at each difficulty.
 var reactions = new List<double>();
 var errors = new List<float>();
@@ -104,18 +143,27 @@ Check(errors[0] > errors[1] && errors[1] > errors[2], "Aim consistency order");
 
 foreach (var (name, map) in Arena.All)
 {
-    foreach (var s in map.Spawns)
+    Check(map.Spawns.Any(s => s.Position.X < map.Left + 6) && map.Spawns.Any(s => s.Position.X > map.Right - 6) &&
+        map.Spawns.Any(s => s.Position.Z < 6 - map.Depth) && map.Spawns.Any(s => s.Position.Z > map.Depth - 6),
+        $"{name}: an edge has no spawns");
+    Check(map.Vantages.Count >= 6, $"{name}: too few vantage points");
+    foreach (var spawn in map.Spawns)
     {
+        var s = spawn.Position;
+        var deep = s + spawn.Inward * 25;
         Check(map.Clear(s.X, s.Z), $"{name}: blocked spawn");
-        Check(!map.Sight(s + Vector3.UnitY * 1.65f, Arena.Feet(s.X, 0) + Vector3.UnitY * 1.65f), $"{name}: unprotected spawn");
+        Check(!map.Sight(s + Vector3.UnitY * 1.65f, Arena.Feet(deep.X, deep.Z) + Vector3.UnitY * 1.65f), $"{name}: unprotected spawn");
         var stopped = s;
-        for (int n = 0; n < 90; n++) stopped = map.Move(stopped, 0, -Math.Sign(s.Z) * .2f);
-        Check(Math.Abs(stopped.Z) > Math.Abs(s.Z) - 4, $"{name}: movement crossed concrete");
-        Check(map.Route(s, Arena.Feet(s.X, 0)).Count > 0, $"{name}: missing route");
+        for (int n = 0; n < 90; n++) stopped = map.Move(stopped, spawn.Inward.X * .2f, spawn.Inward.Z * .2f);
+        Check(Vector3.Dot(stopped - s, spawn.Inward) < 4, $"{name}: movement crossed concrete");
+        Check(map.Route(s, map.Centre).Count > 0, $"{name}: missing route");
+        var runner = new Player("Runner") { EyeHeight = 1.65f, Forward = 1, Sprint = true, Yaw = spawn.Yaw, Position = s };
+        for (int i = 0; i < 30; i++) runner.Move(map, 1f / 30);
+        Check(Vector3.Dot(runner.Position - s, spawn.Inward) > 6, $"{name}: forward exit blocked at {s}");
     }
     room.Rules = new(Layout: name);
     room.Start();
-    a.Position = map.Spawns[0];
+    a.Position = map.Spawns[0].Position;
     b.Health = 0;
     room.Spawn(b);
     Check(b.Alive && b.Position != a.Position && !room.Visible(a, b), $"{name}: unsafe respawn");
@@ -124,20 +172,15 @@ foreach (var (name, map) in Arena.All)
     duelists.Start();
     Check(duelists.Players.All(p => p.Alive && !duelists.Players.Any(o => duelists.Visible(p, o))),
         $"{name}: full lobby cannot spawn safely");
+    // Free for All starts spread around the boundary rather than along one line.
+    var starts = duelists.Players.Select(p => p.Position).ToArray();
+    Check(starts.Select(p => (Math.Sign(MathF.Round(p.X - map.Centre.X)), Math.Sign(MathF.Round(p.Z)))).Distinct().Count() >= 3 &&
+        starts.All(p => starts.Count(o => Vector3.DistanceSquared(o, p) < 100) == 1), $"{name}: crowded free-for-all start");
     duelists.Rules = new("tdm", name);
     for (int i = 0; i < duelists.Players.Count; i++) duelists.Players[i].Team = i % 2;
     duelists.Start();
     Check(duelists.Players.All(p => p.Alive && (p.Position.Z > 0) == (p.Team == 0) &&
         !duelists.Players.Any(o => duelists.Enemy(p, o) && duelists.Visible(p, o))), $"{name}: exposed team start");
-    foreach (var spawn in map.Spawns)
-    {
-        var runner = duelists.Players.First(p => Math.Sign(p.Position.Z) == Math.Sign(spawn.Z));
-        runner.Position = spawn;
-        runner.Forward = 1;
-        runner.Sprint = true;
-        for (int i = 0; i < 30; i++) runner.Move(map, 1f / 30);
-        Check(Math.Abs(runner.Position.Z) < Math.Abs(spawn.Z) - 6, $"{name}: forward exit blocked at {spawn}");
-    }
 }
 var west = Arena.All["west"];
 Check(new Rules().Mode == "ffa" && new Rules().Pistol, "New rooms default to Free for All with the pistol");
@@ -147,8 +190,8 @@ var hop = new Room("Hop", new Player("Jumper"), "", new Random(3)) { Rules = new
 hop.Players.Add(new Player("Other"));
 hop.Start();
 var jumper = hop.Players[0];
-Command Press(string type, Player p, int stance = 0) =>
-    new(type, null, null, null, null, null, null, 0, p.Life, 0, 0, 0, 0, false, false, false, stance);
+Command Press(string type, Player p, int stance = 0, float forward = 0, float yaw = 0) =>
+    new(type, null, null, null, null, null, null, 0, p.Life, forward, 0, yaw, 0, false, false, false, stance);
 jumper.Position = Arena.Feet(-72, 0);
 hop.Input(jumper, Press("jump", jumper, 2));
 Check(jumper.Air && jumper.EyeHeight > 1.6f, "A jump from prone should stand the player");
@@ -164,17 +207,27 @@ for (int i = 0; i < 54; i++)
 }
 Check(apex is > .75f and < 1.05f, $"Jump height {apex}");
 Check(!jumper.Air && jumper.Position.Y == Arena.Ground(jumper.Position.X, jumper.Position.Z), "Jump must land on the terrain");
-var shelter = west.Spawns.First(v => v.Z > 0);
-jumper.Position = shelter;
-jumper.Yaw = 0;
-hop.Input(jumper, Press("jump", jumper));
-for (int i = 0; i < 60; i++)
+// The takeoff velocity carries the jump; turning or changing keys in the air does not steer it.
+jumper.Position = Arena.Feet(-72, 8);
+var takeoff = jumper.Position;
+hop.Input(jumper, Press("jump", jumper, forward: 1));
+for (int i = 0; i < 40 && jumper.Air; i++)
 {
-    jumper.Forward = 1;
-    jumper.LastInput = hop.Time;
+    hop.Input(jumper, Press("input", jumper, forward: i % 2 == 0 ? 1 : -1, yaw: MathF.PI / 2));
     hop.Tick(1f / 30);
 }
-Check(jumper.Position.Z > shelter.Z - 4, "Jumping crossed a wall");
+Check(!jumper.Air && MathF.Abs(jumper.Position.X - takeoff.X) < .05f && takeoff.Z - jumper.Position.Z is > 3.8f and < 4.8f,
+    $"Jump was steered in the air ({jumper.Position - takeoff})");
+var shelter = west.Spawns[0];
+jumper.Position = shelter.Position;
+float wallward = MathF.Atan2(shelter.Inward.X, -shelter.Inward.Z);
+hop.Input(jumper, Press("jump", jumper, forward: 1, yaw: wallward));
+for (int i = 0; i < 60; i++)
+{
+    hop.Input(jumper, Press("input", jumper, forward: 1, yaw: wallward));
+    hop.Tick(1f / 30);
+}
+Check(Vector3.Dot(jumper.Position - shelter.Position, shelter.Inward) < 4, "Jumping crossed a wall");
 
 // Exertion rises with sprinting, falls fastest when prone and scales rifle sway.
 var runner2 = new Player("Runner") { Heart = .2f, EyeHeight = 1.65f, Sprint = true, Speed = 8.8f };
@@ -257,9 +310,27 @@ for (int test = 0; test < 3; test++)
     for (int i = 0; i < 30 * 90 && bots.Players.All(p => p.Kills == 0); i++) bots.Tick(1f / 30);
     Check(bots.Players.Sum(p => p.Kills) > 0, "Bots did not find a fight");
 }
-var full = new Room("Full match", new Player("Alpha", 3), "", new Random(50)) { Rules = new("ffa") };
-for (int i = 1; i < 8; i++) full.Players.Add(new($"Bot {i}", 3));
-full.Start();
-for (int i = 0; i < 30 * 240 && full.Phase == "play"; i++) full.Tick(1f / 30);
-Check(full.Phase == "results" && full.Players.Max(p => p.Kills) == 20, "No winner in full FFA simulation");
-Console.WriteLine($"FFA: {full.Result} after {full.Time:F1}s. Match, weapon, arena and bot checks passed.");
+// Bots spread over separate vantage points and favour the middle of the map.
+var squads = new Room("Squads", new Player("Lead", 2), "", new Random(41)) { Rules = new("tdm", "large") };
+for (int i = 1; i < 12; i++) squads.Players.Add(new($"Bot {i}", 2) { Team = i % 2 });
+squads.Start();
+var origin = squads.Players.Average(p => Vector3.Distance(p.Position, large.Centre));
+for (int i = 0; i < 30 * 3; i++) squads.Tick(1f / 30);
+var goals = squads.Players.Where(p => p.Alive && p.Goal != null).Select(p => p.Goal!.Value).ToArray();
+Check(goals.Length >= 10 && goals.All(g => goals.Count(o => Vector3.DistanceSquared(o, g) <= 144) == 1),
+    "Bots should not head for the same spot");
+Check(goals.Average(g => Vector3.Distance(g, large.Centre)) < origin - 15, "Bots should head for the middle");
+// Leading kills after a few minutes of an eight-bot Free for All at each difficulty.
+(int Kills, double Time) Leader(int level, int seconds)
+{
+    var match = new Room("Pace", new Player("Bot 0", level), "", new Random(50)) { Rules = new("ffa") };
+    for (int i = 1; i < 8; i++) match.Players.Add(new($"Bot {i}", level));
+    match.Start();
+    for (int i = 0; i < 30 * seconds && match.Phase == "play"; i++) match.Tick(1f / 30);
+    return (match.Players.Max(p => p.Kills), match.Time);
+}
+var hard = Leader(3, 240);
+var easy = Leader(1, 900);
+Check(hard.Kills == 20 && easy.Kills == 20 && easy.Time > 4 * hard.Time,
+    $"Easy bots should take far longer to reach the kill cap ({easy.Time:F0}s vs {hard.Time:F0}s)");
+Console.WriteLine($"FFA to 20 kills: hard bots {hard.Time:F1}s, easy bots {easy.Time:F1}s. Match, weapon, arena and bot checks passed.");

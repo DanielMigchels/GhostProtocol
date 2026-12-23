@@ -68,3 +68,14 @@ Local container playtest: two Chromium clients agreed on the 20-kill result and 
 
 - [x] 8.1 Rebuild the menu as an olive-drab field set with a stamped callsign tag, Host and Join keys, a link lamp and paperwork boards for hosting, the session directory and the operation-order lobby.
 - [x] 8.2 Restyle pause, scoreboard, settings and error notices in the same materials, bundle the stencil, printed and typewriter faces with licences and keep the browser flow passing.
+
+## 9. Third playtest revisions
+
+- [x] 9.1 Remove the browser flow from the publish workflow, keep the simulation checks in the image build and put the slower browser checks behind `GAME_THOROUGH=1`.
+- [x] 9.2 Line every layout edge with bunkered spawns, score them by enemy distance, death point and team spread, scatter the opening and test protection, exits, spread and team halves.
+- [x] 9.3 Keep jump take-off velocity in the air on the server and client, and test that keys and turning cannot steer a jump.
+- [x] 9.4 Force the scope down for the bolt after a short hold, refuse aim until it closes and test that hardscoping cannot chain shots.
+- [x] 9.5 Let rifle rounds hit every player along their path, stop pistol rounds at the first and test both.
+- [x] 9.6 Rate firing positions per layout, send bots to unclaimed positions toward the middle, hold and scan, react to gunfire and tune difficulty so Easy bots no longer race to the kill limit.
+- [x] 9.7 Level the hip rifle, keep it visible low-left with the pistol and slung for other players, slow the stride cadence, move the optic with recoil, thicken the eyepiece and mark the predicted impact with the aid.
+- [x] 9.8 Check weapon poses and the scoped view in screenshots, run both browser passes, rebuild the image and re-validate the specification.

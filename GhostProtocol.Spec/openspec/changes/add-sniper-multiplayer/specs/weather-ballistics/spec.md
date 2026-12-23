@@ -48,18 +48,18 @@ The server SHALL resolve projectile travel time, drop and lateral wind drift. Di
 
 ### Requirement: Optional scoped correction
 
-With the room aid enabled, holding F while scoped SHALL show a small red aim point corrected for wind and drop at the distance under the reticle. It SHALL NOT identify, lock onto, track or lead an opponent. Releasing F or leaving the scope SHALL immediately hide the point.
+With the room aid enabled, holding F while scoped SHALL show a small red point where a round fired now would land. The point SHALL follow the round's drop and wind drift until it meets terrain, solid cover or the boundary, so at range it sits below the reticle and downwind of it. It SHALL ignore players: it SHALL NOT identify, stop on, lock onto, track or lead an opponent. Releasing F or leaving the scope SHALL immediately hide the point.
 
-#### Scenario: Correct for a stationary surface
+#### Scenario: Read the drop on a stationary surface
 
-- **WHEN** the player aims at a distant wall in steady wind and holds F
-- **THEN** the point indicates the aim adjustment for the sampled distance and wind even though no player is present
-- **AND** using that adjustment compensates for the expected drop and drift under unchanged conditions
+- **WHEN** the player aims level at a distant wall in steady crosswind and holds F
+- **THEN** the point appears below and downwind of the reticle, where the round would strike the wall, even though no player is present
+- **AND** a nearby surface puts the point on the reticle
 
 #### Scenario: Moving opponent
 
-- **WHEN** an opponent crosses the sight picture at the sampled distance
-- **THEN** the point does not follow the opponent, change to indicate a target or predict the opponent's movement
+- **WHEN** an opponent crosses the sight picture between the shooter and the wall
+- **THEN** the point does not stop on or follow the opponent, change to indicate a target or predict the opponent's movement
 
 #### Scenario: Assistance unavailable
 

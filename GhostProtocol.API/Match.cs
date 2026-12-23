@@ -4,6 +4,7 @@ record Rules(string Mode = "ffa", string Layout = "middle", bool Pistol = true, 
 record Shot(Player Owner, int Life, Vector3 Origin, Vector3 Velocity, Vector3 Acceleration, bool Pistol)
 {
     public float Age;
+    public readonly HashSet<Player> Struck = [];
     public Vector3 Position(float t) => Origin + Velocity * t + Acceleration * (.5f * t * t);
 }
 
@@ -16,15 +17,29 @@ sealed class Player(string name, int difficulty = 0)
     public bool Ready, Pistol, Aiming, Sprint, Holding, Air;
     public int Team, Kills, Deaths, Life, Health, Rifle, Sidearm, Beat;
     public float Yaw, Pitch, Forward, Right, EyeHeight, Speed, Heart, HeartPhase, VerticalSpeed;
-    public double Respawn, NextShot, Reload, AimStart, HoldUntil, HoldCooldown, LastInput, FlinchUntil, BoltUntil;
-    public Vector3 Position;
+    public double Respawn, NextShot, Reload, AimStart, HoldUntil, HoldCooldown, LastInput, FlinchUntil, BoltStart, BoltUntil;
+    public Vector3 Position, Momentum;
     public Vector3 Eye => Position + Vector3.UnitY * EyeHeight;
     public bool Alive => Health > 0;
     public int Ammo => Pistol ? Sidearm : Rifle;
     public string? Target;
-    public double ThinkAt, FireAt, RouteUntil;
+    public double ThinkAt, FireAt, RouteUntil, StayUntil, Rethink;
+    public float AimErrorX, AimErrorY;
     public Queue<Vector3> Route = new();
-    public Vector3? Heard;
+    public Vector3? Heard, Goal;
+    public Vector3 Watch;
+
+    // After a rifle shot the sight stays up briefly, then the shooter must come off the scope to work the bolt.
+    public const double BoltHold = .18, BoltCycle = .8, BoltLength = BoltHold + BoltCycle;
+    public bool Bolting(double time) => !Pistol && time >= BoltStart + BoltHold && time < BoltUntil;
+
+    public void Aim(bool on, double time)
+    {
+        on &= !Bolting(time);
+        if (on && !Aiming) AimStart = time;
+        Aiming = on;
+        if (!on) Holding = false;
+    }
 
     public object Roster => new { Id, Name, Team, Ready, Difficulty, Kills, Deaths };
     public object Pose(double time) => new
@@ -42,15 +57,14 @@ sealed class Player(string name, int difficulty = 0)
         bolt = Pistol ? 0 : Math.Max(0, BoltUntil - time),
         flinch = time < FlinchUntil
     };
-    public Vector3 Velocity
+    // Ground speed for the current stance and gait, along the direction of the movement keys.
+    public float Pace => (EyeHeight < .8f ? 1.9f : EyeHeight < 1.5f ? 3.6f : Sprint && !Aiming ? 8.8f : 5.6f) * (Aiming ? .61f : 1);
+    public Vector3 Heading(float speed)
     {
-        get
-        {
-            float sin = MathF.Sin(Yaw), cos = MathF.Cos(Yaw), scale = Math.Max(1, MathF.Sqrt(Forward * Forward + Right * Right));
-            return new Vector3(Forward * sin + Right * cos, 0, -Forward * cos + Right * sin) * (Speed / scale) +
-                Vector3.UnitY * VerticalSpeed;
-        }
+        float sin = MathF.Sin(Yaw), cos = MathF.Cos(Yaw), scale = Math.Max(1, MathF.Sqrt(Forward * Forward + Right * Right));
+        return new Vector3(Forward * sin + Right * cos, 0, -Forward * cos + Right * sin) * (speed / scale);
     }
+    public Vector3 Velocity => (Air ? Momentum : Heading(Speed)) + Vector3.UnitY * VerticalSpeed;
     public void Stop()
     {
         Forward = Right = Speed = 0;
@@ -98,17 +112,16 @@ sealed class Player(string name, int difficulty = 0)
     public float SwayX(double time) =>
         !Aiming || Pistol ? 0 : SwayStrength(time) * .55f * MathF.Sin((float)time * 2.3f + 1.7f);
 
+    // On the ground the keys steer; in the air the takeoff velocity carries on until landing or a wall.
     public void Move(Arena arena, float dt)
     {
-        float scale = Math.Max(1, MathF.Sqrt(Forward * Forward + Right * Right));
-        float speed = EyeHeight < .8f ? 1.9f : EyeHeight < 1.5f ? 3.6f : Sprint && !Aiming ? 8.8f : 5.6f;
-        speed *= Aiming ? .61f : 1;
-        float sin = MathF.Sin(Yaw), cos = MathF.Cos(Yaw);
-        var next = arena.Move(Position, (Forward * sin + Right * cos) * speed * dt / scale,
-            (-Forward * cos + Right * sin) * speed * dt / scale);
+        var step = (Air ? Momentum : Heading(Pace)) * dt;
+        var next = arena.Move(Position, step.X, step.Z);
         Speed = MathF.Sqrt((next.X - Position.X) * (next.X - Position.X) + (next.Z - Position.Z) * (next.Z - Position.Z)) / dt;
         if (Air)
         {
+            if (step.X != 0 && next.X == Position.X) Momentum.X = 0;
+            if (step.Z != 0 && next.Z == Position.Z) Momentum.Z = 0;
             VerticalSpeed -= Gravity * dt;
             float y = Position.Y + VerticalSpeed * dt;
             if (y <= next.Y)
@@ -193,39 +206,53 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
             (Map.Sight(viewer.Eye, target.Eye) || Map.Sight(viewer.Eye, target.Position + Vector3.UnitY * target.EyeHeight * .58f));
     }
 
+    // Pick a safe start anywhere on the boundary: far from opponents, away from where the player fell and, after
+    // the opening, near living teammates. Team Deathmatch opens with Alpha on the south half and Bravo on the north.
     public void Spawn(Player p)
     {
         var alive = Players.Where(o => o.Alive && o != p).ToArray();
         var enemies = alive.Where(o => Enemy(p, o)).ToArray();
-        var options = Map.Spawns.Where(s =>
-            alive.All(o => Vector3.DistanceSquared(o.Position, s) > 6) &&
-            enemies.All(o => Vector3.DistanceSquared(o.Position, s) >= 100 &&
-                !Map.Sight(o.Eye, s + Vector3.UnitY * 1.65f) && !Map.Sight(o.Eye, s + Vector3.UnitY * 1.65f * .58f)))
-            .OrderByDescending(s => Teams && (s.Z > 0) == (p.Team == 0))
-            .ThenByDescending(s => enemies.All(o => Vector3.DistanceSquared(o.Position, s) > 625))
-            .ThenByDescending(s => p.Life == 0 || Vector3.DistanceSquared(p.Position, s) > 400)
-            .ThenBy(s => Math.Abs(s.X - (Map.Left + Map.Right) / 2) + random.Next(50)).ToArray();
-        if (options.Length == 0)
+        var friends = alive.Where(o => !Enemy(p, o)).ToArray();
+        bool opening = Time == 0;
+        static float Nearest(Player[] group, Vector3 at) =>
+            group.Length == 0 ? 80 : Math.Min(80, group.Min(o => Vector3.Distance(o.Position, at)));
+        float Score(SpawnPoint s)
+        {
+            float score = Nearest(enemies, s.Position) + random.NextSingle() * 24;
+            if (Teams && !opening && friends.Length > 0) score -= .3f * Nearest(friends, s.Position);
+            if (!opening && Vector3.DistanceSquared(p.Position, s.Position) < 625) score -= 30;
+            return score;
+        }
+        var pick = Map.Spawns
+            .Where(s => (!Teams || !opening || (s.Position.Z > 0) == (p.Team == 0)) &&
+                alive.All(o => Vector3.DistanceSquared(o.Position, s.Position) > 16) &&
+                enemies.All(o => Vector3.DistanceSquared(o.Position, s.Position) >= 100))
+            .Select(s => (Spot: s, Score: Score(s)))
+            .OrderByDescending(x => x.Score)
+            .FirstOrDefault(x => enemies.All(o => !Map.Sight(o.Eye, x.Spot.Position + Vector3.UnitY * 1.65f) &&
+                !Map.Sight(o.Eye, x.Spot.Position + Vector3.UnitY * 1.65f * .58f))).Spot;
+        if (pick == null)
         {
             p.Respawn = Time + .25;
             return;
         }
         p.Life++;
-        p.Position = options[0];
-        // The front wall shields the spawn; face the open end of the enclosure.
-        p.Yaw = (p.Position.Z > 0 ? 0 : MathF.PI) + .69f;
+        p.Position = pick.Position;
+        p.Yaw = pick.Yaw;
         p.Pitch = 0;
         p.EyeHeight = 1.65f;
         p.Health = 100;
         p.Rifle = 5;
         p.Sidearm = 10;
         p.Pistol = false;
-        p.NextShot = p.Reload = p.HoldCooldown = p.ThinkAt = p.RouteUntil = p.FlinchUntil = p.BoltUntil = 0;
+        p.NextShot = p.Reload = p.HoldCooldown = p.ThinkAt = p.RouteUntil = p.FlinchUntil = p.BoltStart = p.BoltUntil = 0;
+        p.StayUntil = p.Rethink = 0;
         p.Air = false;
         p.VerticalSpeed = p.HeartPhase = 0;
+        p.Momentum = Vector3.Zero;
         p.Heart = .2f;
         p.Target = null;
-        p.Heard = null;
+        p.Heard = p.Goal = null;
         p.Route.Clear();
         p.Stop();
     }
@@ -240,8 +267,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
         p.Pitch = Math.Clamp(c.Pitch, -1.48f, 1.48f);
         p.Sprint = c.Sprint;
         p.EyeHeight = c.Stance switch { 1 => 1.13f, 2 => .51f, _ => 1.65f };
-        if (!p.Aiming && c.Aim) p.AimStart = Time;
-        p.Aiming = c.Aim;
+        p.Aim(c.Aim, Time);
         if (c.Hold && p.Aiming && !p.Holding && Time >= p.HoldCooldown)
         {
             p.HoldUntil = Time + 2.5;
@@ -255,6 +281,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
             case "jump" when !p.Air:
                 p.Air = true;
                 p.EyeHeight = 1.65f;
+                p.Momentum = p.Heading(p.Pace);
                 p.VerticalSpeed = Player.JumpSpeed;
                 p.Heart = Math.Min(1, p.Heart + .08f);
                 break;
@@ -280,8 +307,12 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
     {
         if (Phase != "play" || !p.Alive || Time < p.NextShot || p.Reload > 0 || p.Ammo == 0) return;
         if (p.Pistol) p.Sidearm--; else p.Rifle--;
-        p.NextShot = Time + (p.Pistol ? .23 : .92);
-        if (!p.Pistol) p.BoltUntil = p.NextShot;
+        if (p.Pistol) p.NextShot = Time + .23;
+        else
+        {
+            p.BoltStart = Time;
+            p.BoltUntil = p.NextShot = Time + Player.BoltLength;
+        }
         var direction = Direction(p.Yaw + p.SwayX(Time), p.Pitch + p.Sway(Time));
         var shot = new Shot(p, p.Life, p.Eye, direction * (p.Pistol ? 100 : RifleSpeed), Acceleration, p.Pistol);
         shots.Add(shot);
@@ -299,38 +330,43 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
         }
     }
 
+    // Rifle rounds pass through bodies and can strike several people in a row; pistol rounds stop in the first.
     void Advance(Shot shot, float dt)
     {
         var start = shot.Position(shot.Age);
         shot.Age += dt;
         var segment = shot.Position(shot.Age) - start;
-        var d = Vector3.Normalize(segment);
         float length = segment.Length();
-        float nearest = Map.Trace(start, d, length);
-        Player? victim = null;
-        bool limb = false;
+        var d = segment / length;
+        float wall = Map.Trace(start, d, length);
+        var hits = new List<(float T, Player Victim, bool Limb)>();
         foreach (var o in Players)
         {
-            if (!o.Alive || o == shot.Owner) continue;
+            if (!o.Alive || o == shot.Owner || shot.Struck.Contains(o)) continue;
             float h = o.EyeHeight;
             float t = Arena.BoxHit(start, d, o.Position - new Vector3(.35f, 0, .35f),
                 o.Position + new Vector3(.35f, h + .19f, .35f), length);
-            if (t >= nearest) continue;
-            nearest = t;
-            victim = o;
-            float height = start.Y + d.Y * t - o.Position.Y;
-            limb = height < h * .43f;
+            if (t >= wall) continue;
+            hits.Add((t, o, start.Y + d.Y * t - o.Position.Y < h * .43f));
         }
-        if (float.IsFinite(nearest))
+        hits.Sort((a, b) => a.T.CompareTo(b.T));
+        if (shot.Pistol && hits.Count > 1) hits.RemoveRange(1, hits.Count - 1);
+        bool owned = shot.Owner.Life == shot.Life && Players.Contains(shot.Owner);
+        foreach (var (t, victim, limb) in hits)
         {
-            var point = start + d * nearest;
-            foreach (var o in Players.Where(o => o.Alive && o.Send != null))
-                if (Vector3.DistanceSquared(o.Eye, point) < 36 || Map.Sight(o.Eye, point - d * .08f))
-                    o.Send!(new { type = "impact", point });
-            if (victim != null && shot.Owner.Life == shot.Life && Players.Contains(shot.Owner))
-                Damage(shot.Owner, victim, shot.Pistol ? 34 : limb ? 55 : 100, d, shot.Pistol);
+            shot.Struck.Add(victim);
+            Impact(start + d * t, d);
+            if (owned) Damage(shot.Owner, victim, shot.Pistol ? 34 : limb ? 55 : 100, d, shot.Pistol);
         }
-        else if (shot.Age < 2.6f) shots.Add(shot);
+        if (float.IsFinite(wall)) Impact(start + d * wall, d);
+        else if (Phase == "play" && !(shot.Pistol && hits.Count > 0) && shot.Age < 2.6f) shots.Add(shot);
+    }
+
+    void Impact(Vector3 point, Vector3 d)
+    {
+        foreach (var o in Players.Where(o => o.Alive && o.Send != null))
+            if (Vector3.DistanceSquared(o.Eye, point) < 36 || Map.Sight(o.Eye, point - d * .08f))
+                o.Send!(new { type = "impact", point });
     }
 
     public void Damage(Player shooter, Player victim, int damage, Vector3 direction = default, bool pistol = false)
@@ -345,6 +381,11 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
             victim.FlinchUntil = Time + .25;
             victim.Heart = Math.Min(1, victim.Heart + .25f);
             victim.Send?.Invoke(new { type = "hurt" });
+            if (victim.Difficulty > 0)
+            {
+                victim.Heard = shooter.Position;
+                victim.StayUntil = Math.Min(victim.StayUntil, Time + 1);
+            }
             return;
         }
         victim.Deaths++;
@@ -424,6 +465,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
                 if (p.Pistol) p.Sidearm = 10; else p.Rifle = 5;
                 p.Reload = 0;
             }
+            if (p.Aiming && p.Bolting(Time)) p.Aim(false, Time);
             if (p.Difficulty > 0) Bot(p);
             else if (Time - p.LastInput > .35) p.Stop();
             p.Move(Map, dt);
@@ -435,41 +477,40 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
         if (Phase == "play" && count > 0) shots.RemoveRange(0, count);
     }
 
+    // Bots hold vantage points, preferring the middle, and leave spots another bot holds or is heading for.
+    // They notice opponents in front of them or close by, then engage with difficulty-dependent reaction and aim.
     void Bot(Player p)
     {
         if (p.Ammo == 0) Reload(p);
         if (Time >= p.ThinkAt)
         {
             p.ThinkAt = Time + .13;
-            var target = Players.Where(o => Enemy(p, o) && Visible(p, o))
-                .MinBy(o => Vector3.DistanceSquared(o.Position, p.Position));
+            var target = Notice(p);
             if (target != null)
             {
-                if (p.Target != target.Id)
-                    p.FireAt = Time + (p.Difficulty switch { 1 => 1.55, 2 => .9, _ => .48 });
-                p.Target = target.Id;
-                p.Forward = p.Right = 0;
-                p.Aiming = true;
-                var delta = target.Eye - p.Eye;
-                float flight = delta.Length() / RifleSpeed;
-                delta.Y -= .14f;
-                delta -= Acceleration * (.5f * flight * flight);
-                float scatter = p.Difficulty switch { 1 => .034f, 2 => .014f, _ => .005f };
-                p.Yaw = MathF.Atan2(delta.X, -delta.Z) + (random.NextSingle() * 2 - 1) * scatter;
-                p.Pitch = MathF.Asin(Math.Clamp(delta.Y / Math.Max(.01f, delta.Length()), -1, 1)) +
-                    (random.NextSingle() * 2 - 1) * scatter;
-                if (Time >= p.FireAt) Fire(p);
+                Engage(p, target);
                 return;
             }
-            p.Target = null;
-            p.Aiming = false;
-            if (p.Route.Count == 0 || Time > p.RouteUntil || p.Heard != null)
+            if (p.Target != null)
             {
-                var goal = p.Heard ?? Map.Patrol(random);
-                p.Route = Map.Route(p.Position, goal);
-                p.RouteUntil = Time + 6;
-                p.Heard = null;
+                p.Target = null;
+                p.StayUntil = Math.Max(p.StayUntil, Time + 4);
             }
+            if (p.Ammo < 3 && p.Reload == 0) Reload(p);
+            if (p.Heard is { } sound)
+            {
+                p.Heard = null;
+                p.Watch = sound;
+                // Relocate towards distant fire now and then; nearer fire is watched from where the bot is.
+                bool distant = p.Goal is not { } aim || Vector3.DistanceSquared(aim, sound) > 3600;
+                if (distant && Time > p.Rethink)
+                {
+                    Go(p, Choose(p, sound));
+                    p.Rethink = Time + 10;
+                }
+            }
+            bool holding = p.StayUntil > 0;
+            if (p.Goal == null || (!holding && Time > p.RouteUntil) || (holding && Time > p.StayUntil)) Go(p, Choose(p));
         }
         if (p.Target != null) return;
         while (p.Route.TryPeek(out var next) && Vector3.DistanceSquared(next, p.Position) < .17f)
@@ -477,12 +518,101 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
         if (p.Route.TryPeek(out var dest))
         {
             var diff = dest - p.Position;
+            p.EyeHeight = 1.65f;
+            p.Aim(false, Time);
             p.Yaw = MathF.Atan2(diff.X, -diff.Z);
             p.Pitch = 0;
             p.Forward = 1;
-            p.Sprint = true;
+            p.Sprint = p.Goal is not { } goal || Vector3.DistanceSquared(goal, p.Position) > 144;
+            return;
         }
-        else p.Forward = 0;
+        // Hold the spot crouched: sweep the watched ground, mostly through the scope.
+        p.Forward = 0;
+        p.Sprint = false;
+        if (p.StayUntil == 0) p.StayUntil = Time + 14 + random.NextDouble() * 16;
+        p.EyeHeight = 1.13f;
+        float phase = Players.IndexOf(p) * 1.7f;
+        var look = p.Watch - p.Eye;
+        p.Yaw = MathF.Atan2(look.X, -look.Z) + .6f * MathF.Sin((float)Time * .45f + phase);
+        p.Pitch = Math.Clamp(MathF.Atan2(look.Y, MathF.Sqrt(look.X * look.X + look.Z * look.Z)), -.5f, .3f);
+        p.Aim((int)(Time / 3 + phase) % 3 != 0, Time);
+    }
+
+    Player? Notice(Player p)
+    {
+        var forward = new Vector2(MathF.Sin(p.Yaw), -MathF.Cos(p.Yaw));
+        float cone = p.Aiming ? .87f : .3f;
+        Player? best = null;
+        float nearest = float.MaxValue;
+        foreach (var o in Players)
+        {
+            if (!Enemy(p, o) || !Visible(p, o)) continue;
+            var delta = o.Eye - p.Eye;
+            float distance = delta.Length();
+            var flat = new Vector2(delta.X, delta.Z) / Math.Max(.01f, MathF.Sqrt(delta.X * delta.X + delta.Z * delta.Z));
+            if ((distance < 15 || o.Id == p.Target || Vector2.Dot(flat, forward) > cone) && distance < nearest)
+            {
+                best = o;
+                nearest = distance;
+            }
+        }
+        return best;
+    }
+
+    void Engage(Player p, Player target)
+    {
+        var delta = target.Eye - p.Eye;
+        float distance = delta.Length();
+        // Easy bots notice and settle slowly, wander further off target and wait longer between shots.
+        float scatter = p.Difficulty switch { 1 => .05f, 2 => .026f, _ => .005f };
+        if (p.Target != target.Id)
+        {
+            p.FireAt = Time + p.Difficulty switch { 1 => 2.2 + distance / 45, 2 => 1.4 + distance / 90, _ => .45 + distance / 260 };
+            p.AimErrorX = (random.NextSingle() * 2 - 1) * scatter * 3;
+            p.AimErrorY = (random.NextSingle() * 2 - 1) * scatter * 3;
+        }
+        float settle = MathF.Exp(-.13f / (p.Difficulty switch { 1 => 2.5f, 2 => 1.5f, _ => .5f }));
+        p.AimErrorX *= settle;
+        p.AimErrorY *= settle;
+        p.Target = target.Id;
+        p.Watch = target.Position;
+        p.RouteUntil = Math.Max(p.RouteUntil, Time + 3);
+        p.Forward = p.Right = 0;
+        p.Sprint = false;
+        p.Aim(!p.Pistol, Time);
+        float flight = distance / RifleSpeed;
+        delta.Y -= .14f;
+        delta -= Acceleration * (.5f * flight * flight);
+        p.Yaw = MathF.Atan2(delta.X, -delta.Z) + p.AimErrorX + (random.NextSingle() * 2 - 1) * scatter;
+        p.Pitch = MathF.Asin(Math.Clamp(delta.Y / Math.Max(.01f, delta.Length()), -1, 1)) + p.AimErrorY +
+            (random.NextSingle() * 2 - 1) * scatter;
+        if (Time < p.FireAt || !p.Aiming || Time - p.AimStart < .25) return;
+        int loaded = p.Ammo;
+        Fire(p);
+        if (p.Ammo < loaded) p.FireAt = Time + Player.BoltLength + p.Difficulty switch { 1 => 2.4, 2 => 1.3, _ => .2 };
+    }
+
+    // Weigh each free vantage by its rating, closeness to the middle and, after a shot, closeness to the sound.
+    Vantage? Choose(Player p, Vector3? focus = null)
+    {
+        var centre = Map.Centre;
+        float reach = Math.Max(Map.Right - Map.Left, 2 * Map.Depth) / 2f;
+        float best = Map.Vantages.Count == 0 ? 1 : Map.Vantages.Max(v => v.Score);
+        var taken = Players.Where(o => o != p && o.Alive && o.Goal != null).Select(o => o.Goal!.Value).ToArray();
+        return Map.Vantages
+            .Where(v => taken.All(t => Vector3.DistanceSquared(t, v.Position) > 144) &&
+                Vector3.DistanceSquared(v.Position, p.Position) > 36)
+            .MaxBy(v => v.Score / best + 1.2f * (1 - Math.Min(1, Vector3.Distance(v.Position, centre) / reach)) -
+                (focus is { } f ? Vector3.Distance(v.Position, f) / reach : 0) + random.NextSingle() * .6f);
+    }
+
+    void Go(Player p, Vantage? spot)
+    {
+        p.Goal = spot?.Position ?? Map.Patrol(random);
+        p.Watch = spot?.Watch ?? Map.Centre;
+        p.Route = Map.Route(p.Position, p.Goal.Value);
+        p.RouteUntil = Time + 5 + p.Route.Count * .3;
+        p.StayUntil = 0;
     }
 
     public void Snapshot()

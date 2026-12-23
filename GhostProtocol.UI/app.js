@@ -217,21 +217,20 @@ function preview(layout) {
     ctx.fillStyle = b.kind === 'container' ? '#6b5a3a' : '#2c2a21';
     ctx.fillRect(px(b.x - b.w / 2), pz(b.z - b.d / 2), Math.max(1.5, b.w * s), Math.max(1.5, b.d * s));
   }
-  for (const p of map.spawns) {
+  // Spawn bunkers: a tick pointing the way each one opens, blue on the south half, red on the north.
+  for (const { position: p, yaw } of map.spawns) {
     const x = px(p.x),
       z = pz(p.z);
-    if (p.z > 0) {
-      ctx.fillStyle = '#2f4d7a';
-      ctx.fillRect(x - 3.5, z - 2.5, 7, 5);
-    } else {
-      ctx.fillStyle = '#9a3326';
-      ctx.beginPath();
-      ctx.moveTo(x, z - 4);
-      ctx.lineTo(x + 4, z);
-      ctx.lineTo(x, z + 4);
-      ctx.lineTo(x - 4, z);
-      ctx.fill();
-    }
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.rotate(yaw);
+    ctx.fillStyle = p.z > 0 ? '#2f4d7a' : p.z < 0 ? '#9a3326' : '#4b4a3c';
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.lineTo(3.8, 3);
+    ctx.lineTo(-3.8, 3);
+    ctx.fill();
+    ctx.restore();
   }
   ctx.font = '15px Typed, monospace';
   ctx.lineJoin = 'round';
@@ -657,7 +656,7 @@ function bind(callsigns) {
     if (e.code === 'ShiftLeft' && !aim) stance = 0;
     if (e.code === 'Space') {
       stance = 0;
-      if (state?.self.alive && !dying && view.jump()) controls('jump');
+      if (state?.self.alive && !dying && view.jump(input(), state.self)) controls('jump');
       return;
     }
     controls(e.code === 'KeyR' ? 'reload' : e.code === 'KeyQ' ? 'switch' : 'input');

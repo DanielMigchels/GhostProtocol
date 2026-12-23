@@ -91,7 +91,7 @@ Only the host SHALL be able to select Team Deathmatch or Free for All, select a 
 
 ### Requirement: Bot opponents
 
-The host SHALL be able to add and remove Easy, Medium and Hard bots. Difficulty SHALL vary reaction time and aim consistency, not visibility, hearing, weapon statistics, weather effects or scoring rules.
+The host SHALL be able to add and remove Easy, Medium and Hard bots. Bots SHALL turn toward gunfire they hear and SHALL fight back when wounded. Difficulty SHALL vary reaction time, aim settling and the pace of follow-up shots, not visibility, hearing, weapon statistics, weather effects or scoring rules.
 
 #### Scenario: Solo practice
 
@@ -103,3 +103,18 @@ The host SHALL be able to add and remove Easy, Medium and Hard bots. Difficulty 
 - **WHEN** Easy, Medium and Hard bots encounter the same visible opponent in repeated trials
 - **THEN** higher difficulties react faster and aim more consistently on average
 - **AND** no difficulty can track an unseen, silent player through concrete or use a disabled pistol
+
+#### Scenario: Easy lobby
+
+- **WHEN** a player joins a Free for All with eight Easy bots
+- **THEN** the bots take far longer to reach the kill limit than Hard bots and give a new player time to compete
+
+### Requirement: Bot positioning
+
+Bots SHALL move to rated firing positions with long, covered sightlines, preferring positions toward the middle of the map, then hold them crouched while scanning through the scope before relocating. Each bot SHALL claim a different position, so bots, including teammates, spread out instead of gathering at one spot.
+
+#### Scenario: Taking positions
+
+- **WHEN** a full Team Deathmatch of bots starts on Large
+- **THEN** within a few seconds each bot heads for a different firing position, closer to the middle than its spawn
+- **AND** no two bots head for points within 12 m of each other
