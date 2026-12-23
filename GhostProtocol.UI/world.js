@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.js';
+import { growthAt, vegetation } from './vegetation.js';
 
 export const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 // Keep prediction and terrain aligned with Arena.Ground and Arena.Inside.
@@ -25,36 +26,19 @@ export const BOLT = { hold: 0.18, cycle: 0.8, length: 0.98 };
 // 0 to 1 through the bolt work from the seconds of bolt left, 0 while the sight is still up, 1 when done.
 export const boltCycle = (left) =>
   left > 0 ? clamp((BOLT.length - left - BOLT.hold) / BOLT.cycle, 0, 1) : 1;
-export const cube = new T.BoxGeometry(),
-  ball = new T.IcosahedronGeometry(0.5, 1);
-export const tube = new T.CylinderGeometry(0.5, 0.5, 1, 12);
-const cone = new T.ConeGeometry(0.5, 1, 7);
+const cube = new T.BoxGeometry(),
+  tube = new T.CylinderGeometry(0.5, 0.5, 1, 12);
 const materials = new Map();
-export function paint(color) {
+function paint(color) {
   if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.83 }));
   return materials.get(color);
-}
-export function part(parent, x, y, z, w, h, d, color, geo = cube, rx = 0, ry = 0, rz = 0) {
-  const m = new T.Mesh(geo, paint(color));
-  m.position.set(x, y, z);
-  m.scale.set(w, h, d);
-  m.rotation.set(rx, ry, rz);
-  m.castShadow = m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-export function group(parent, x = 0, y = 0, z = 0) {
-  const g = new T.Group();
-  g.position.set(x, y, z);
-  parent.add(g);
-  return g;
 }
 export function random(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 
-// Batch repeated scenery and suit fibres into one draw per geometry.
-export function batch(parent, geo, material, items) {
+// Batch repeated scenery into one draw per geometry.
+function batch(parent, geo, material, items) {
   const mesh = new T.InstancedMesh(geo, material, items.length);
   const transform = new T.Object3D();
   items.forEach(([x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0], i) => {
@@ -70,115 +54,49 @@ export function batch(parent, geo, material, items) {
   return mesh;
 }
 
-function clusters(parent, geo, material, items) {
+function clusters(parent, geo, material, items, castShadow = false) {
   const cells = new Map();
   for (const item of items) {
     const key = Math.floor(item[0] / 24) * 100 + Math.floor(item[2] / 24);
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(item);
   }
-  for (const cell of cells.values()) batch(parent, geo, material, cell);
+  for (const cell of cells.values()) batch(parent, geo, material, cell).castShadow = castShadow;
 }
 
-export function soldier() {
-  const suit = new T.Group(),
-    rand = random(95);
-  const gear = group(suit);
-  const legs = [-1, 1].map((s) => {
-    const leg = group(gear, s * 0.14, 0.79, 0);
-    part(leg, 0, -0.37, 0, 0.205, 0.78, 0.26, 0x34392a, ball);
-    part(leg, 0, -0.68, -0.04, 0.21, 0.21, 0.37, 0x292720);
-    return leg;
-  });
-  const chest = group(gear, 0, 0.83, 0);
-  part(chest, 0, 0.37, 0, 0.68, 0.95, 0.49, 0x454934, ball);
-  part(chest, 0, 0.78, 0, 0.47, 0.5, 0.46, 0x55523c, ball);
-  part(chest, 0, 0.78, -0.19, 0.29, 0.17, 0.16, 0x171d19, ball);
-  part(chest, 0, 0.35, 0.18, 0.45, 0.64, 0.26, 0x454431);
-  const rarm = group(chest);
-  for (const s of [-1, 1]) {
-    part(s > 0 ? rarm : chest, s * 0.3, 0.43, -0.22, 0.21, 0.24, 0.69, 0x494a34, ball, 0.42);
-    part(s > 0 ? rarm : chest, s * 0.28, 0.39, -0.49, 0.17, 0.18, 0.27, 0x242920, ball);
-  }
-  const rifle = group(chest, 0.16, 0.58, -0.53);
-  const rifleParts = (g) => {
-    part(g, 0, 0, 0, 0.1, 0.13, 0.88, 0x523824);
-    part(g, 0, 0.05, -0.43, 0.045, 0.7, 0.045, 0x191b19, tube, Math.PI / 2);
-    part(g, 0, 0.14, 0.02, 0.088, 0.36, 0.088, 0x141918, tube, Math.PI / 2);
-  };
-  rifleParts(rifle);
-  // With the pistol drawn the rifle hangs diagonally across the back, muzzle over the left shoulder.
-  const slung = group(chest, 0, 0.42, 0.4);
-  slung.rotation.order = 'ZYX';
-  slung.rotation.set(Math.PI / 2, 0, 0.72);
-  rifleParts(slung);
-  part(slung, 0, -0.07, -0.05, 0.022, 0.012, 1.05, 0x2b2a1f);
-  const sidearm = group(chest, 0.15, 0.55, -0.68);
-  part(sidearm, 0, 0.035, -0.04, 0.045, 0.05, 0.2, 0x2a2e2b);
-  part(sidearm, 0, -0.045, 0.03, 0.042, 0.11, 0.055, 0x353a30, cube, -0.25);
-  const fibers = [],
-    tones = [0x56543b, 0x303826, 0x747049, 0x6a623f, 0x3c412c, 0x89805b, 0x51502e];
-  for (let i = 0; i < 490; i++) {
-    const head = i < 155,
-      a = rand() * Math.PI * 2,
-      y = rand() * 2 - 1,
-      r = Math.sqrt(1 - y * y);
-    const x = r * Math.sin(a),
-      z = r * Math.cos(a);
-    if (head && z < -0.66 && y < 0.36) continue;
-    fibers.push([
-      x * (head ? 0.246 : 0.4),
-      (head ? 0.82 : 0.4) + y * (head ? 0.255 : 0.48),
-      z * (head ? 0.24 : 0.345),
-      0.023 + rand() * 0.06,
-      0.065 + rand() * 0.18,
-      0.03,
-      tones[Math.floor(rand() * tones.length)],
-      -z * 0.57 + rand() * 0.4,
-      rand() * 3,
-      x * 0.65 + rand() * 0.4
-    ]);
-  }
-  batch(chest, cube, paint(0xffffff), fibers);
-  const patch = group(chest);
-  for (const z of [-0.31, 0.31]) part(patch, 0, 0.91, z, 0.145, 0.05, 0.055, 0x9ae4c1);
-  for (const x of [-0.41, 0.41]) part(patch, x, 0.52, 0, 0.06, 0.075, 0.19, 0x9ae4c1);
-  const shadow = part(suit, 0, 0.008, 0, 1.15, 0.025, 0.66, 0x221f19, ball);
-  shadow.castShadow = false;
-  suit.pose = (o, time, friend) => {
-    patch.visible = friend;
-    chest.rotation.z = o.flinch ? 0.24 : 0;
-    rifle.visible = !o.pistol;
-    slung.visible = sidearm.visible = o.pistol;
-    chest.rotation.x = o.eyeHeight < 0.8 ? -1.25 : o.pitch * 0.6;
-    gear.scale.y = o.eyeHeight < 0.8 ? 0.45 : o.eyeHeight / 1.65;
-    gear.position.y = o.eyeHeight < 0.8 ? -0.045 : 0;
-    legs[0].rotation.x = Math.sin(time * 11) * Math.min(0.65, o.speed * 0.09);
-    legs[1].rotation.x = -legs[0].rotation.x;
-    if (o.air) {
-      legs[0].rotation.x = -0.7;
-      legs[1].rotation.x = 0.3;
-    }
-    // Draw the rifle hand back to the bolt and push it forward again.
-    const c = o.pistol ? 1 : boltCycle(o.bolt);
-    const work = c > 0.08 && c < 0.92 ? Math.sin(((c - 0.08) / 0.84) * Math.PI) : 0;
-    rarm.position.set(-0.07 * work, 0.05 * work, 0.2 * work);
-    rarm.rotation.z = 0.2 * work;
-    suit.rotation.y = -o.yaw;
-  };
-  return suit;
-}
-
-export function surface(rand) {
+function surface(rand) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#bdbdbd';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let n = 0; n < 44000; n++) {
-    const size = n < 1500 ? rand() * 26 : rand() * 2.5;
-    ctx.fillStyle = `rgba(${rand() > 0.42 ? '255,255,255' : '0,0,0'},${n < 1500 ? 0.055 : rand() * 0.31})`;
-    ctx.fillRect(rand() * 512, rand() * 512, size, size * 0.72);
+  const image = ctx.createImageData(512, 512);
+  const values = new Float32Array(512 * 512);
+  // Periodic value noise at several scales, from broad damp stains down to aggregate.
+  for (let cells = 4; cells <= 512; cells *= 2) {
+    const field = Float32Array.from({ length: cells * cells }, () => rand() - 0.5);
+    for (let y = 0; y < 512; y++)
+      for (let x = 0; x < 512; x++) {
+        const u = (x * cells) / 512,
+          v = (y * cells) / 512,
+          i = Math.floor(u),
+          j = Math.floor(v);
+        const a = i + 1 === cells ? 0 : i + 1,
+          b = (j + 1) % cells;
+        const first = T.MathUtils.lerp(field[j * cells + i], field[j * cells + a], u - i);
+        const last = T.MathUtils.lerp(field[b * cells + i], field[b * cells + a], u - i);
+        values[y * 512 + x] += T.MathUtils.lerp(first, last, v - j) * (cells > 128 ? 43 : 32);
+      }
+  }
+  for (let i = 0; i < values.length; i++) {
+    const v = 186 + values[i];
+    image.data.set([v, v, v, 255], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  for (let n = 0; n < 4100; n++) {
+    const size = 0.25 + rand() ** 4 * 2.9;
+    ctx.fillStyle = rand() > 0.48 ? '#31281861' : '#fff9db51';
+    ctx.beginPath();
+    ctx.ellipse(rand() * 512, rand() * 512, size, size * 0.58, rand() * Math.PI, 0, 6.29);
+    ctx.fill();
   }
   const texture = new T.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
@@ -223,19 +141,186 @@ function sky(scene) {
 
 // Chip the edges of a subdivided block, keeping broad faces against the collision volume.
 function outcrop() {
-  const stone = new T.BoxGeometry(1, 1, 1, 4, 6, 4).toNonIndexed();
+  const stone = new T.BoxGeometry(1, 1, 1, 9, 12, 9);
   const p = stone.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       y = p.getY(i),
       z = p.getZ(i);
-    const noise = Math.sin(x * 37 + y * 51 + z * 23);
-    const edge = (Math.abs(x) + Math.abs(z)) ** 6;
-    const bevel = 1 - 0.12 * edge - 0.042 * noise;
-    p.setXYZ(i, x * bevel, y - 0.016 * noise - 0.023 * edge, z * bevel);
+    const noise = Math.sin(x * 14 + y * 34 + z * 13) * 0.48 + Math.sin(x * 37 + y * 51 + z * 23) * 0.23;
+    const edge = (Math.abs(x) + Math.abs(z)) ** 5;
+    const bevel = 1 - 0.185 * edge + 0.046 * noise - Math.max(0, y - 0.37) * 0.66;
+    p.setXYZ(i, x * bevel, y - 0.017 * noise - 0.028 * edge, z * bevel);
   }
   stone.computeVertexNormals();
   return stone;
+}
+
+// Wall panels and joinery are dressed in local coordinates along the long axis of a cover block.
+function dressBlock(b, boxes, panels, rand) {
+  const { x, z, w, d, top, bottom, kind } = b;
+  const along = w >= d,
+    width = Math.max(w, d),
+    depth = Math.min(w, d);
+  const h = top - bottom,
+    y = (top + bottom) / 2;
+  const exposed = top - ground(x, z) + 1;
+  function trim(u, v, f, a, height, c, tint, angle = 0) {
+    boxes.push(
+      along
+        ? [x + u, v, z + f, a, height, c, tint, 0, 0, angle]
+        : [x + f, v, z + u, c, height, a, tint, -angle]
+    );
+  }
+  const iron = 0x403d35,
+    rust = 0x85472f;
+  if (kind === 'roof') {
+    boxes.push([x, y, z, w, h, d, 0x424d4b]);
+    for (let i = -18; i <= 18; i += 6) {
+      for (const level of [0.06, 0.57]) boxes.push([x, bottom - level, z + i, w, 0.09, 0.24, iron]);
+      for (let j = -16; j < 17; j += 2)
+        boxes.push([x + j, bottom - 0.32, z + i, 2.08, 0.075, 0.105, rust, 0, 0, j % 4 ? -0.255 : 0.255]);
+      for (const dx of [-9, 9]) {
+        boxes.push([x + dx, bottom - 0.68, z + i, 2.45, 0.14, 0.39, 0x42413b]);
+        boxes.push([x + dx, bottom - 0.766, z + i, 2.32, 0.042, 0.29, 0xffedc1]);
+      }
+    }
+    for (const s of [-1, 1]) {
+      boxes.push([x, top - 0.19, z + (s * d) / 2, w, 0.38, 0.1, rust]);
+      boxes.push([x + (s * w) / 2, top - 0.19, z, 0.1, 0.38, d, rust]);
+    }
+    return;
+  }
+  if (kind === 'factory') {
+    boxes.push([x, y, z, w, h, d, 0xaa8a72]);
+    trim(0, 0.51, 0, width + 0.04, 1.02, depth + 0.05, 0x575950);
+    trim(0, 1.13, 0, width + 0.045, 0.17, depth + 0.062, 0xc3914c);
+    if (width > 3) {
+      const bays = Math.round(width / 4),
+        step = width / bays;
+      for (let i = 0; i <= bays; i++) {
+        const u = ((i - bays / 2) * (width - 0.21)) / bays;
+        trim(u, top / 2, 0, 0.205, top, depth + 0.14, iron);
+        trim(u, 0.64, 0, 0.28, 1.28, depth + 0.18, 0x464338);
+      }
+      for (const side of [-1, 1]) {
+        const f = (side * depth) / 2;
+        for (let i = 0; i < bays; i++) {
+          const u = (i + 0.5 - bays / 2) * step;
+          trim(u, 4.88, f, step - 0.4, 1.95, 0.095, iron);
+          for (let j = 0; j < 5; j++)
+            for (let k = 0; k < 2; k++) {
+              const pane = (step - 0.5) / 5;
+              trim(
+                u + (j - 2) * pane,
+                4.43 + 0.9 * k,
+                f + side * 0.05,
+                pane - 0.044,
+                0.849,
+                0.022,
+                rand() < 0.17 ? 0x333c3b : k ? 0x647372 : 0x495855
+              );
+            }
+          trim(u, 3.86, f, step - 0.27, 0.092, 0.28, 0x4f4338);
+          for (let j = 0; j < 7; j++) trim(u + ((j - 3) * step) / 8, 2.52, f, 0.031, 2.43, 0.059, 0x776552);
+        }
+        trim(0, 6.19, f, width, 0.23, 0.15, rust);
+        trim(0, 3.55, f, width, 0.14, 0.09, rust);
+      }
+    }
+    return;
+  }
+  const freight = kind === 'container',
+    crate = kind === 'crate';
+  if (freight) {
+    const tint = x > 0 ? 0x93503a : 0x476665;
+    boxes.push([x, y, z, w, h, d, tint]);
+    for (let u = -width / 2 + 0.22; u < width / 2 - 0.12; u += 0.315)
+      trim(u, y, 0, 0.125, h - 0.14, depth + 0.075, x > 0 ? 0x7d4233 : 0x385452);
+    for (const s of [-1, 1]) {
+      trim(s * (width / 2 - 0.072), y, 0, 0.145, h, depth + 0.12, iron);
+      for (const k of [-1, 1]) {
+        trim(s * (width / 2 + 0.014), y, k * depth * 0.25, 0.035, h - 0.15, depth * 0.5 - 0.06, tint);
+        for (const n of [0.12, 0.38]) {
+          trim(s * (width / 2 + 0.054), y, k * depth * n, 0.045, h - 0.18, 0.046, 0x9a9381);
+          trim(s * (width / 2 + 0.082), top - 1.88, k * depth * n, 0.027, 0.053, 0.31, iron);
+        }
+      }
+      trim(-width * 0.31, top - 0.53, s * (depth / 2 + 0.045), 0.56, 0.29, 0.018, 0xd9bf83);
+    }
+    trim(0, top - 0.075, 0, width + 0.09, 0.15, depth + 0.1, iron);
+    return;
+  }
+  if (crate) {
+    boxes.push([x, y, z, w, h, d, 0x856743]);
+    const rows = Math.ceil(width / 1.6),
+      step = width / rows;
+    for (let i = 0; i <= rows; i++)
+      trim(((i - rows / 2) * (width - 0.1)) / rows, y, 0, 0.105, h, depth + 0.094, 0x493e2f);
+    for (let i = 0; i < rows; i++) {
+      const u = (i + 0.5 - rows / 2) * step;
+      for (const s of [-1, 1]) {
+        trim(
+          u,
+          top - 0.68,
+          s * (depth / 2 + 0.024),
+          Math.hypot(step - 0.16, 1.09),
+          0.09,
+          0.044,
+          0xb69361,
+          (i % 2 ? 1 : -1) * Math.atan2(1.09, step - 0.16)
+        );
+      }
+    }
+    for (let i = 0; i * 0.24 < exposed; i++)
+      trim(0, top - 0.24 * i - 0.06, 0, width + 0.01, 0.018, depth + 0.014, iron);
+    for (let i = 0; i <= 2; i++)
+      trim(0, top - 1.29 * i - 0.066, 0, width + 0.064, 0.112, depth + 0.107, 0x665032);
+    for (const s of [-1, 1])
+      for (let i = -depth / 2 + 0.09; i < depth / 2; i += 1.4)
+        trim(s * (width / 2 + 0.022), y, i, 0.05, h, 0.11, 0x493e2f);
+    return;
+  }
+  panels.push([x, y, z, w, h, d, rand() < 0.5 ? 0xa8a596 : 0x918f82]);
+  trim(0, top - 0.092, 0, width + 0.085, 0.158, depth + 0.075, 0x69695c);
+  const n = Math.ceil(width / 2.35);
+  for (let i = 1; i < n; i++) trim((i / n - 0.5) * width, y, 0, 0.023, h - 0.03, depth + 0.016, 0x555648);
+  for (let i = 1; i * 0.91 < exposed; i++) {
+    trim(0, top - i * 0.91, 0, width + 0.014, 0.019, depth + 0.014, 0x585849);
+    for (let j = 0; j < n; j++)
+      trim(((j + 0.5) / n - 0.5) * width, top - i * 0.91 + 0.16, 0, 0.049, 0.049, depth + 0.016, 0x434436);
+  }
+  for (const side of [-1, 1])
+    trim(side * (width / 2 - 0.2), top - 0.56, 0, 0.128, 0.69, depth + 0.021, 0xb78749);
+}
+
+// Cull terrain outside the view (especially the narrow lens pass) without seams at tile boundaries.
+function terrainTiles(scene, grid, material) {
+  const { widthSegments: width, heightSegments: height } = grid.parameters;
+  const vertex = new T.Vector3();
+  for (let z = 0; z < height; z += 48) {
+    for (let x = 0; x < width; x += 48) {
+      const tile = new T.BufferGeometry();
+      for (const [name, attribute] of Object.entries(grid.attributes)) tile.setAttribute(name, attribute);
+      const endX = Math.min(x + 48, width),
+        endZ = Math.min(z + 48, height);
+      const indices = [];
+      const bounds = new T.Box3();
+      for (let row = z; row <= endZ; row++) {
+        const start = 6 * (row * width + x);
+        if (row < endZ) indices.push(...grid.index.array.subarray(start, start + 6 * (endX - x)));
+        for (let col = x; col <= endX; col++) {
+          const i = row * (width + 1) + col;
+          bounds.expandByPoint(vertex.fromBufferAttribute(grid.attributes.position, i));
+        }
+      }
+      tile.setIndex(indices);
+      tile.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+      const mesh = new T.Mesh(tile, material);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
 }
 
 export function world(map) {
@@ -243,15 +328,29 @@ export function world(map) {
     rand = random(1996),
     dome = sky(scene);
   const sun = new T.DirectionalLight(0xffdfa9, 2.25);
-  sun.position.set(42, 54, -65);
+  const center = (map.left + map.right) / 2;
+  sun.position.set(center + 65, 93, -109);
+  sun.target.position.x = center;
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -83, right: 83, top: 75, bottom: -75, far: 245 });
+  const radius = map.depth > 50 ? 133 : map.right - map.left > 72 ? 93 : 69;
+  Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, far: 320 });
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.045;
   scene.add(sun, sun.target, new T.HemisphereLight(0xdce9ed, 0x978465, 1.78));
   scene.fog = new T.FogExp2(0xdbc9aa, 0.0105);
   const grit = surface(rand);
   const concrete = new T.MeshLambertMaterial({ map: grit });
+  // Keep the grain in world metres instead of stretching a single tile over the entire building.
+  concrete.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+      vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+      vec3 n=abs(normal);
+      vMapUv=(n.y>0.6?p.xz:n.x>0.6?p.zy:p.xy)*.38;`
+    );
+  };
   const span = map.right - map.left + 20;
   const length = 2 * map.depth + 24;
   const geo = new T.PlaneGeometry(span, length, span, length);
@@ -263,88 +362,53 @@ export function world(map) {
     const x = pos.getX(i),
       z = pos.getZ(i);
     pos.setY(i, ground(x, z));
-    const trail = Math.abs(Math.sin(0.16 * x + Math.sin(z * 0.12) * 0.5)) < 0.25;
+    const growth = growthAt(x, z);
     const yard = Math.abs(x + 72) < 19 && Math.abs(z) < 21;
     const rock = x > 36 || z < -50 || ground(x, z) > 10;
-    const tone = new T.Color(
-      yard ? 0x777977 : rock ? (trail ? 0xb39b7c : 0x77726b) : trail ? 0x928062 : 0x666442
-    ).multiplyScalar(0.73 + rand() * 0.36);
+    const tone = new T.Color(yard ? 0x898b89 : rock ? 0x827c74 : 0x62633d);
+    if (!yard) {
+      const worn = 0.24 - 0.46 * growth + Math.sin(x * 0.17 + z * 0.09) * 0.17;
+      tone.lerp(new T.Color(0x9b856b), clamp(worn + rand() * 0.23, 0, 1));
+      tone.multiplyScalar(1 - 0.39 * clamp(growth, 0, 1));
+    }
+    const shade = map.blocks.some(
+      (b) => b.kind !== 'roof' && Math.abs(b.x - x) < b.w / 2 + 0.7 && Math.abs(b.z - z) < b.d / 2 + 0.7
+    );
+    tone.multiplyScalar((shade ? 0.48 : 0.78) + rand() * 0.28);
     colors.push(tone.r, tone.g, tone.b);
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const gravel = grit.clone();
-  gravel.repeat.set(span / 9, length / 9);
-  const terrain = new T.Mesh(geo, new T.MeshLambertMaterial({ map: gravel, vertexColors: true }));
-  part(scene, 0, -3, 0, 410, 1, 350, 0x514c36).castShadow = false;
-  terrain.receiveShadow = true;
-  scene.add(terrain);
+  gravel.repeat.set(span / 4.2, length / 4.2);
+  const soil = new T.MeshStandardMaterial({
+    map: gravel,
+    bumpMap: gravel,
+    bumpScale: 0.016,
+    vertexColors: true
+  });
+  terrainTiles(scene, geo, soil);
+  const horizon = new T.Mesh(cube, paint(0x514c36));
+  horizon.position.y = -3;
+  horizon.scale.set(410, 1, 350);
+  scene.add(horizon);
 
   const boxes = [],
     rocks = [],
-    trees = [],
-    trunks = [],
+    panels = [],
     poles = [],
     flags = [];
   for (const b of map.blocks) {
     const { x, z, w, d, bottom, top, kind } = b;
     const h = top - bottom,
       y = (top + bottom) / 2,
-      crate = kind === 'crate',
       freight = kind === 'container';
     if (kind === 'rock') {
       rocks.push([x, y, z, w, h, d, rand() < 0.5 ? 0x77726d : 0x696862, 0, rand() < 0.5 ? Math.PI : 0]);
       continue;
     }
-    if (kind === 'roof') {
-      boxes.push([x, y, z, w, h, d, 0x494f50]);
-      for (let i = -18; i <= 18; i += 6) {
-        boxes.push([x, bottom - 0.3, z + i, w, 0.6, 0.24, 0x633425]);
-        for (const dx of [-9, 9]) boxes.push([x + dx, bottom - 0.65, z + i, 3, 0.09, 0.24, 0xffeac1]);
-      }
-      continue;
-    }
-    if (kind === 'factory') {
-      boxes.push([x, y, z, w, h, d, 0xab9381]);
-      for (const side of [-1, 1]) {
-        boxes.push([x + side * (w / 2 - 0.14), y, z, 0.29, h, d + 0.08, 0x4a4440]);
-        boxes.push([x, top - 2, z + (side * d) / 2, w, 0.58, 0.09, 0x853c27]);
-      }
-      for (let k = 1; k < 6; k++) boxes.push([x, k, z, w + 0.02, 0.03, d + 0.02, 0x514843]);
-      continue;
-    }
-    const color = freight ? (x > 0 ? 0x984f32 : 0x52696a) : crate ? 0x7e693d : 0x939083;
-    boxes.push([x, y, z, w, h, d, color]);
-    if (kind === 'bunker') {
-      for (let i = 1; i < 6; i++) {
-        boxes.push([x, top - i * 0.93, z, w + 0.02, 0.035, d + 0.02, 0x49493f]);
-        for (const side of [-1, 1])
-          boxes.push([x + side * w * 0.34, top - i * 0.93 + 0.22, z, 0.09, 0.09, d + 0.04, 0x3a3934]);
-      }
-    }
-    if (crate)
-      for (let i = 1; i < 6; i++) boxes.push([x, top - i * 0.31, z, w + 0.02, 0.025, d + 0.02, 0x332e25]);
-    if (freight) {
-      for (let k = -Math.max(w, d) / 2 + 0.2; k < Math.max(w, d) / 2; k += 0.39)
-        boxes.push([
-          x + (w > d ? k : 0),
-          y,
-          z + (d > w ? k : 0),
-          w > d ? 0.1 : w + 0.12,
-          h,
-          d > w ? 0.1 : d + 0.12,
-          color
-        ]);
-    }
-    boxes.push([x, top - 0.17, z, w + 0.08, 0.14, d + 0.08, crate ? 0x473f2f : 0x676758]);
-    for (const side of [-1, 1]) {
-      if (crate || freight) boxes.push([x + side * (w / 2 - 0.24), y, z, 0.16, h, d + 0.1, 0x433d30]);
-      else {
-        boxes.push([x + side * (w / 2 - 0.32), top - 0.66, z, 0.21, 0.73, d + 0.04, 0xcf8734]);
-        boxes.push([x, top - 0.84, z + side * (d / 2 + 0.02), w, 0.043, 0.04, 0x484843]);
-      }
-    }
-    if (!crate && kind !== 'bunker' && rand() < 0.42) {
+    dressBlock(b, boxes, panels, rand);
+    if ((freight || kind === 'wall') && rand() < 0.42) {
       poles.push([x, top + 0.72, z, 0.057, 1.8, 0.057, 0x3a372e]);
       flags.push([x, top + 1.41, z]);
     }
@@ -391,25 +455,20 @@ export function world(map) {
       poles.push([x + 3, h - 1, z, 0.73, 6, 0.73, 0x514939]);
     }
   }
-  for (let i = 0; i < 950; i++) {
-    const x = rand() * 310 - 155,
-      z = (rand() * 2 - 1) * (map.depth + 41);
-    if (inside(map, x, z, -3)) continue;
-    const y = x < map.left - 10 || x > map.right + 10 || Math.abs(z) > map.depth + 12 ? -2.5 : ground(x, z),
-      h = 3 + rand() * 14;
-    trunks.push([x, y + h * 0.26, z, 0.28, h * 0.68, 0.28, 0x352e22]);
-    for (let k = 0; k < 5; k++) {
-      const r = h * (0.34 - 0.05 * k);
-      trees.push([x, y + h * (0.34 + 0.13 * k), z, r, h * 0.36, r, k > 2 ? 0x414c35 : 0x222f25, 0, i + k]);
-    }
-  }
+  const ridgeMaterial = new T.MeshLambertMaterial({ color: 0x64675e, side: T.DoubleSide });
   for (let layer = 0; layer < 3; layer++) {
     const ridge = [],
       index = [];
-    for (let i = 0; i <= 320; i++) {
-      const a = (i * Math.PI) / 160,
-        r = 123 + layer * 37 + rand() * 16;
-      const y = 10 + layer * 15 + Math.sin(a * 9 + layer) * 9 + Math.sin(a * 19) * 4 + rand() * 7;
+    for (let i = 0; i <= 768; i++) {
+      const a = (i * Math.PI) / 384,
+        r = 135 + layer * 37 + Math.sin(a * 22 + layer) * 8;
+      const y =
+        10 +
+        layer * 15 +
+        Math.sin(a * 9 + layer) * 9 +
+        Math.sin(a * 19) * 4 +
+        Math.sin(56 * a) * 2 +
+        rand() * 1.5;
       ridge.push(Math.sin(a) * r, -5, Math.cos(a) * r, Math.sin(a) * r, y, Math.cos(a) * r);
       const n = i * 2;
       if (i) index.push(n - 2, n - 1, n, n, n - 1, n + 1);
@@ -418,15 +477,20 @@ export function world(map) {
     cliff.setAttribute('position', new T.Float32BufferAttribute(ridge, 3));
     cliff.setIndex(index);
     cliff.computeVertexNormals();
-    scene.add(
-      new T.Mesh(cliff, new T.MeshLambertMaterial({ color: 0x595748, side: T.DoubleSide, flatShading: true }))
-    );
+    scene.add(new T.Mesh(cliff, ridgeMaterial));
   }
-  batch(scene, cube, concrete, boxes).castShadow = true;
+  const cement = new T.MeshStandardMaterial({ map: grit, bumpMap: grit, bumpScale: 0.009, roughness: 0.93 });
+  cement.onBeforeCompile = (shader) => {
+    concrete.onBeforeCompile(shader);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvBumpMapUv=vMapUv;'
+    );
+  };
+  batch(scene, cube, cement, panels).castShadow = true;
+  clusters(scene, cube, concrete, boxes, true);
   if (rocks.length) batch(scene, outcrop(), concrete, rocks).castShadow = true;
   batch(scene, tube, concrete, poles);
-  clusters(scene, cone, concrete, trees);
-  clusters(scene, cube, concrete, trunks);
   const rubble = [];
   for (let i = 0; i < (map.right - map.left) * 10; i++) {
     const x = map.left + rand() * (map.right - map.left),
@@ -452,42 +516,7 @@ export function world(map) {
     paint(0xed702f),
     flags.map(([x, y, z]) => [x, y, z, 1, 0.19, 0.04, 0xffffff])
   );
-  const blades = [];
-  for (let i = 0; i < ((map.right - map.left) * 72 * map.depth) / 50; i++) {
-    const x = map.left + rand() * (map.right - map.left),
-      z = (rand() * 2 - 1) * map.depth;
-    if (!inside(map, x, z) || (Math.abs(x + 72) < 18 && Math.abs(z) < 21)) continue;
-    const tall = Math.sin(x * 0.61 + Math.cos(z * 0.26)) + Math.sin(z * 0.47) > 0.92;
-    for (let k = 0; k < (tall ? 13 : 3); k++) {
-      const bx = x + rand() - 0.5,
-        bz = z + rand() - 0.5,
-        h = (0.4 + rand() * 0.65) * (tall ? 1.1 : 0.33);
-      blades.push([
-        bx,
-        ground(bx, bz) + h * 0.41,
-        bz,
-        0.045 + rand() * 0.075,
-        h,
-        0.05,
-        rand() < 0.5 ? 0x777239 : 0x999054,
-        rand() - 0.5,
-        rand() * 3,
-        rand() - 0.5
-      ]);
-    }
-  }
-  const grassMat = new T.MeshLambertMaterial({ side: T.DoubleSide });
-  const gust = { value: 0 };
-  grassMat.onBeforeCompile = (shader) => {
-    shader.uniforms.gust = gust;
-    shader.vertexShader =
-      'uniform float gust;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.x += gust * (position.y+.5) * 2.;'
-      );
-  };
-  clusters(scene, new T.PlaneGeometry(1, 1), grassMat, blades);
+  const plants = vegetation(scene, map, random(738), ground, inside, batch);
   const drops = new Float32Array(3000);
   for (let i = 0; i < drops.length; i++) drops[i] = rand() * 28 - 14;
   const rainGeo = new T.BufferGeometry();
@@ -504,7 +533,7 @@ export function world(map) {
     sun.intensity = 2.25 - rainfall * 1.52;
     scene.fog.density = menu ? 0.008 : 1.15 / visibility;
     scene.fog.color.set(0xdbc9aa).lerp(new T.Color(0x8a9ca2), rainfall);
-    gust.value = wind * (0.81 + Math.sin(t * 5) * 0.19);
+    plants.update(camera, t, wind);
     flags.forEach(([x, y, z], i) => {
       dummy.scale.set(0.15 + Math.abs(wind) * 1.3, 0.18, 0.05);
       dummy.rotation.z = wind * 0.23 * Math.sin(t * 8 + i);
@@ -521,11 +550,14 @@ export function world(map) {
     }
   };
   scene.dispose = () => {
+    const geometries = new Set();
     scene.traverse((obj) => {
       if (obj.isInstancedMesh) obj.dispose();
-      if (obj.geometry && ![cube, ball, cone, tube].includes(obj.geometry)) obj.geometry.dispose();
+      if (obj.geometry && obj.geometry !== cube && obj.geometry !== tube) geometries.add(obj.geometry);
     });
-    for (const mat of [concrete, terrain.material, dome.material, grassMat, rain.material]) mat.dispose();
+    for (const geometry of geometries) geometry.dispose();
+    plants.dispose();
+    for (const mat of [concrete, cement, ridgeMaterial, soil, dome.material, rain.material]) mat.dispose();
     grit.dispose();
     gravel.dispose();
     sun.shadow.dispose();

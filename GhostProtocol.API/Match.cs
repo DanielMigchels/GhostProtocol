@@ -22,6 +22,8 @@ sealed class Player(string name, int difficulty = 0)
     public Vector3 Eye => Position + Vector3.UnitY * EyeHeight;
     public bool Alive => Health > 0;
     public int Ammo => Pistol ? Sidearm : Rifle;
+    public double ReloadLength => Pistol ? 1.1 : 1.65;
+    public double ReloadProgress(double time) => Reload > time ? 1 - (Reload - time) / ReloadLength : 0;
     public string? Target;
     public double ThinkAt, FireAt, RouteUntil, StayUntil, Rethink;
     public float AimErrorX, AimErrorY;
@@ -54,6 +56,7 @@ sealed class Player(string name, int difficulty = 0)
         Speed,
         Aiming,
         Air,
+        reloadProgress = ReloadProgress(time),
         bolt = Pistol ? 0 : Math.Max(0, BoltUntil - time),
         flinch = time < FlinchUntil
     };
@@ -296,7 +299,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
     void Reload(Player p)
     {
         if (p.Reload == 0 && p.Ammo < (p.Pistol ? 10 : 5))
-            p.Reload = Time + (p.Pistol ? 1.1 : 1.65);
+            p.Reload = Time + p.ReloadLength;
     }
 
     public static Vector3 Direction(float yaw, float pitch) =>
@@ -395,6 +398,13 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
             type = "down",
             id = victim.Id,
             life = victim.Life,
+            pistol = victim.Pistol,
+            victim.Aiming,
+            victim.Air,
+            victim.Speed,
+            time = Time,
+            reloadProgress = victim.ReloadProgress(Time),
+            bolt = Math.Max(0, victim.BoltUntil - Time),
             position = victim.Position,
             victim.Yaw,
             victim.Pitch,
@@ -651,7 +661,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
                     sway = p.Sway(Time),
                     swayX = p.SwayX(Time),
                     reload = Math.Max(0, p.Reload - Time),
-                    reloadLength = p.Pistol ? 1.1 : 1.65,
+                    reloadLength = p.ReloadLength,
                     bolt = p.Pistol ? 0 : Math.Max(0, p.BoltUntil - Time),
                     cooldown = Math.Max(0, p.NextShot - Time)
                 },

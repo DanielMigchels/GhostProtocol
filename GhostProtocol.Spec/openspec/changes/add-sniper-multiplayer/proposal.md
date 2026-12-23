@@ -20,6 +20,8 @@ The [game concept](../../../../CONCEPT.md) calls for quick multiplayer firefight
 - Take the shooter off the scope to work the bolt, let rifle rounds pass through players, and keep jumps on their take-off path.
 - Hold the rifle level, keep it visible with the pistol drawn, calm the sprint, move the optic with recoil, thicken the eyepiece and show the aid as the predicted impact point.
 - Keep browser tests out of the publishing workflow; the image build still runs the simulation checks.
+- Give live and fallen snipers adult proportions and articulated stances. Share the rifle, pistol, hand positions and fitted rifle camouflage across first-person and external views.
+- Dress the existing cover at human scale. Replace flat grass strips with rooted, wind-responsive vegetation that retains concealment at range.
 - Serve the browser client and authoritative matches from one deployable application.
 
 ## Capabilities

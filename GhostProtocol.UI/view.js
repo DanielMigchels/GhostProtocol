@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
-import { world, ground, inside, soldier, vec, clamp, BOLT, boltCycle } from './world.js';
+import { world, ground, inside, vec, clamp, BOLT, boltCycle } from './world.js';
+import { soldier } from './figure.js';
 import { weapon } from './weapon.js';
 import { Ragdolls } from './ragdoll.js';
 
@@ -260,7 +261,8 @@ export class View {
     for (let i = 0; i < count; i++) {
       const model = this.figure(i);
       const dz = 2.2 + Math.floor(i / 2) * 1.05 + (i % 2) * 0.8;
-      model.position.set(x + (i % 2 ? 0.25 : 0.32) * cam.aspect * dz, y, z - dz);
+      const px = x + (i % 2 ? 0.25 : 0.32) * cam.aspect * dz;
+      model.position.set(px, ground(px, z - dz), z - dz);
       model.pose(
         { eyeHeight: 1.65, pitch: 0.065, yaw: count === 1 ? -0.74 : 2.54, speed: 0, pistol: false },
         time,
@@ -293,7 +295,7 @@ export class View {
     this.ads = clamp(this.ads + (aim && !(reloading && !self.pistol) ? 1 : -1) * dt * 7, 0, 1);
     this.swap = clamp(this.swap + (self.pistol ? 1 : -1) * dt * 5, 0, 1);
     this.eye += (self.eyeHeight - this.eye) * (1 - Math.exp(-dt * 16));
-    const scoped = !self.pistol && this.ads >= 0.98;
+    const scoped = !self.pistol && this.swap === 0 && this.ads >= 0.98;
     const stride = Math.sin(this.phase * 2) * this.sprint * motion;
     cam.position.copy(this.position);
     cam.position.y += this.eye + stride * 0.03;

@@ -292,6 +292,8 @@ try {
       yaw: yaw + Math.PI,
       pitch: 0,
       eyeHeight: 1.65,
+      pistol: true,
+      reloadProgress: 0.32,
       velocity: { x: 0, y: 0, z: 0 },
       direction: { x: Math.sin(yaw), y: 0, z: -Math.cos(yaw) },
       force: 6

@@ -268,10 +268,16 @@ hidden.Position = Arena.Feet(0, 30);
 Check(arena.Visible(watcher, victim), "Witness should see the victim");
 Check(!arena.Visible(hidden, victim), "Hidden participant should not see the victim");
 foreach (var list in heard.Values) list.Clear();
+victim.Pistol = true;
+victim.Reload = arena.Time + victim.ReloadLength / 2;
 arena.Damage(shooter, victim, 100, -Vector3.UnitZ);
 Check(heard["Victim"].Concat(heard["Shooter"]).Concat(heard["Watcher"]).Count(m => m.Contains("\"type\":\"down\"")) == 3
     && !heard["Hidden"].Any(m => m.Contains("\"down\"")), "Elimination reached the wrong participants");
 Check(heard["Watcher"].Any(m => m.Contains("\"direction\"") && m.Contains($"\"id\":\"{victim.Id}\"")), "Down event details");
+var fallen = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
+    heard["Watcher"].Single(m => m.Contains("\"type\":\"down\"")));
+Check(fallen.GetProperty("pistol").GetBoolean() && Math.Abs(fallen.GetProperty("reloadProgress").GetDouble() - .5) < .001,
+    "A witnessed fall should start with the victim's weapon and reload pose");
 arena.Players.ForEach(p => p.BoltUntil = 0);
 shooter.Rifle = 5;
 shooter.Pistol = false;

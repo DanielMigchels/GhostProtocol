@@ -79,3 +79,11 @@ Local container playtest: two Chromium clients agreed on the 20-kill result and 
 - [x] 9.6 Rate firing positions per layout, send bots to unclaimed positions toward the middle, hold and scan, react to gunfire and tune difficulty so Easy bots no longer race to the kill limit.
 - [x] 9.7 Level the hip rifle, keep it visible low-left with the pistol and slung for other players, slow the stride cadence, move the optic with recoil, thicken the eyepiece and mark the predicted impact with the aid.
 - [x] 9.8 Check weapon poses and the scoped view in screenshots, run both browser passes, rebuild the image and re-validate the specification.
+
+## 10. Soldier, equipment and arena visuals
+
+- [x] 10.1 Replace scaled bodies with articulated adult figures, fitted field gear and terrain-aware poses. Initialize falls from the same joints and equipped weapon.
+- [x] 10.2 Share rifle and pistol geometry, hand positions, bolt travel and magazine paths. Fit woven camouflage and jute ties clear of the optic and action.
+- [x] 10.3 Root varied grass, leafy shrubs and conifers in the landscape. Preserve wind cues and concealing cutouts while fading close blades and culling distant detail.
+- [x] 10.4 Add weathered, human-scale industrial detail and improve terrain, rock and skyline geometry without changing arena collision.
+- [x] 10.5 Inspect first-person, scoped and external poses, compare foliage on both graphics presets, and exercise weapon handling and witnessed falls in the browser.

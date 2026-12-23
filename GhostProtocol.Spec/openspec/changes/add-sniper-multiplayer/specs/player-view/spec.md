@@ -21,6 +21,27 @@ The live camera SHALL remain at the player's eyes through all stances. The game 
 - **WHEN** the player looks down and starts crawling
 - **THEN** worn sleeves, ghillie fibres and the lowered rifle move with the player's stance
 
+### Requirement: Articulated soldier
+
+Other players and lobby figures SHALL resemble adult male snipers with proportionate heads, shoulders, gloved hands, torsos and limbs. Stance changes SHALL articulate the hips, knees, elbows and shoulders without scaling down the body or changing the authoritative hit volume.
+
+#### Scenario: Observe a stance change
+
+- **WHEN** a standing sniper crouches and then goes prone on a slope
+- **THEN** his knees bend, his torso lowers, and his boots and elbows follow the ground
+- **AND** his head, equipment and limbs retain their scale at eye heights of 1.65 m, 1.13 m and 0.51 m
+
+### Requirement: Shared equipment scale
+
+The first-person and external models SHALL use the same dimensions and grip locations for an approximately 1.22 m scoped rifle and 0.20 m pistol. Close views SHALL show the shaped stock, receiver, fitted optic, barrel, trigger guard, grips and removable magazines. The rifle wrap SHALL follow the fore-end and barrel without loose geometry across the muzzle, action, magazine or sight.
+
+#### Scenario: Compare handling from two clients
+
+- **WHEN** a sniper aims, cycles the bolt, changes a magazine and draws the pistol
+- **THEN** the owner and a witness see gloved hands follow the appropriate grip, bolt and magazine
+- **AND** the same wrapped rifle remains visible low on the owner's left and slung on the witnessed sniper
+- **AND** the scope stays clear and the aiming ray is unchanged
+
 ### Requirement: Scoped sight picture
 
 The rifle SHALL rise smoothly to the shoulder. Only the image inside the lens SHALL sharpen and magnify. The lens SHALL be framed by a substantial dark eyepiece housing. The surroundings SHALL remain visible at normal scale with a soft blur rather than a black mask.
@@ -109,6 +130,11 @@ An eliminated player SHALL collapse as a ragdoll from where they stood, carrying
 
 - **WHEN** a player is eliminated on the central summit
 - **THEN** the body tumbles and slides down the slope and comes to rest lower on the hill
+
+#### Scenario: Fall while handling the sidearm
+
+- **WHEN** a visible sniper falls during a pistol reload
+- **THEN** the same articulated body, suit, pistol and slung rifle start the fall from the witnessed stance and weapon pose
 
 ### Requirement: Witnessed eliminations
 

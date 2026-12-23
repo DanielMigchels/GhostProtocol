@@ -10,6 +10,8 @@ Looking over a wall means exposing yourself. An over-the-shoulder camera would l
 
 Keep the physical presence of a third-person game: look down to see muddy sleeves and tangled suit fibres, see the rifle lower as you crawl, hear the stock settle as you aim. Save wide shots for the opening flyover and the lobby, where players can see their suits together.
 
+Across the yard, read a sniper's stance from his silhouette. An adult-sized soldier folds at the knees to crouch, plants his elbows to go prone and brings his cheek to the stock to aim. His hood, webbing, gloves and weapons stay with him when he falls.
+
 ## Core gameplay
 
 1. **Spawn ready.** You start in a small bunker on the edge of the map, rifle in hand, with a short route straight into the action. Spawns line every edge, so nobody arrives in a neat row.
@@ -20,6 +22,8 @@ Keep the physical presence of a third-person game: look down to see muddy sleeve
 ## One kit, no upgrades
 
 **The rifle.** A worn, five-round bolt-action hunting rifle with a standard scope. Scratches in the wood, a dull finish and a distinct mechanical clack each time the bolt closes. A clean head or torso hit is lethal; a limb hit leaves the player wounded but mobile. No armour tiers or random damage rolls.
+
+The same 1.22 m rifle sits in your hands and on another player's shoulder. Woven burlap hugs the fore-end and barrel, with short, loose ties breaking up the outline. Keep the muzzle, bolt, magazine and glass clear.
 
 **Looking through the glass.** The rifle comes smoothly to the shoulder. The image inside the lens sharpens and magnifies as the eye lines up, framed by a heavy eyepiece. The optic moves with the rifle, including its kick when you fire. Outside the scope, the world stays at normal scale, softly blurred, never blacked out. You can catch movement at the edge of the screen, but you have to lower the rifle to make sense of it.
 
@@ -52,6 +56,8 @@ At short range, aim directly at the other player. Bullet travel time, drop and w
 **While scoped, hold F** to show a small red point where your round would land right now, after drop and wind. At range it sits below the reticle and downwind; put that point on the target. It traces the flight against the ground and cover, not players, so it never identifies a target, tracks movement or predicts where someone will run. Release F and the glass is clean again. Hosts can turn the aid off for the entire room.
 
 ## One map, six playable layouts
+
+Use familiar sizes to judge distance: waist-high timber bracing, freight doors and rows of steel-framed windows in the foundry. Short grass gives way to windblown seed heads and leafy scrub on the slopes. Tall patches still hide a prone soldier from across the map, even on low settings. They never stop a shot.
 
 Fight through the open doors of the western foundry, climb the 16 m central sniper hill or thread the pass between the eastern peaks. Each core section works on its own. No single position should overlook every route or see into a spawn.
 

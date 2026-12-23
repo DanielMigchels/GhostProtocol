@@ -47,6 +47,26 @@ West SHALL contain an enterable roofed industrial hall. Middle SHALL feature a c
 - **WHEN** a player moves from the foot of the hill to the top
 - **THEN** the viewpoint rises with the ground and the crest blocks shots between the lower slopes
 
+### Requirement: Human-scale industrial cover
+
+The hall, crates, containers, bunkers and rock faces SHALL follow the existing terrain and solid volumes. Surface detail SHALL use consistent physical scale, material grain and weathering. Decorative panels, framing and fixtures SHALL NOT close playable openings or introduce new collision or shot blockers.
+
+#### Scenario: Approach the foundry
+
+- **WHEN** a player crosses the freight yard and enters the 34 m by 40 m hall
+- **THEN** ribbed freight doors, timber braces, framed wall panels, roof trusses and columns read at the scale of the soldier
+- **AND** the 7 m roof and solid walls retain their existing collision while the through-route remains open
+
+### Requirement: Rooted vegetation
+
+The arena SHALL mix curved, tapered blades of varying height and width, seed heads, leafy shrubs and perimeter trees. Distribution SHALL vary with terrain and avoid solid blocks and the hall floor. Wind SHALL bend the tips while keeping roots fixed. The renderer SHALL instance and cull patches spatially and reduce close detail with distance without removing the concealing layer.
+
+#### Scenario: Follow a grassy slope
+
+- **WHEN** a player crawls past a tall patch, moves away and looks back through the scope
+- **THEN** nearby blades follow the incline, wind remains readable and the patch keeps its position and silhouette
+- **AND** switching graphics presets does not remove the patch or create a clear firing view
+
 ### Requirement: Multiple viable routes
 
 Each section SHALL support a complete match with open long sightlines, shorter covered routes, tall grass, changes in elevation and multiple approaches. No single firing position SHALL overlook every route or see into a protected spawn.
