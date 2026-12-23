@@ -24,6 +24,16 @@ The host selects a mode and layout. Try the western factory, central sniper hill
 
 Everything is read from the rifle: each magazine is open at the back, so you can see the brass cartridge bases without a HUD ammo counter. After every rifle shot the sight stays up for a moment, then you come off the scope while your hand works the bolt; keep aim held and the scope returns when the bolt closes. Rifle rounds pass through players, so one shot can hit two in a line. A reload lifts the rifle, swaps the magazine and lowers it again. Spawns are bunkers spread along every edge of the layout, and bots head for sniper spots toward the middle, each to its own. Your pulse is audible but never shown: sprinting and jumping raise your heart rate and make the scope wander, while lying still or crouching lets it settle. Eliminated players ragdoll, tumbling down steep ground, and your own view follows your body until respawn. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
 
+## Screenshots
+
+| Main menu | In the field |
+| --- | --- |
+| ![Main menu overlooking the arena](screenshots/home.png) | ![First-person rifle view in the arena](screenshots/spawn.png) |
+
+| Scoped view | Match standings |
+| --- | --- |
+| ![Scoped rifle sight](screenshots/lens.png) | ![In-game match standings clipboard](screenshots/clipboard.png) |
+
 ## Publish and deploy
 
 The `Publish to Docker Hub` workflow runs on pushes to `main` or a manual dispatch on `main`. Configure GitHub Actions secrets `DOCKER_USERNAME` and `DOCKER_PASSWORD` with a Docker Hub account and write-capable token for `danielmigchels/ghostprotocol`. It builds a Linux amd64 image, runs the simulation checks during the build, then pushes the image with the commit SHA and `latest` tags. Browser checks are not part of the workflow; run them locally before a release. The workflow does not access the cluster.
