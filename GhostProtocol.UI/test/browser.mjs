@@ -169,6 +169,16 @@ try {
   await capture(host, 'spawn');
   await host.keyboard.press('Escape');
   await host.waitForSelector('#pause');
+  await host.evaluate(() => {
+    document.getElementById('world').requestPointerLock = () =>
+      Promise.reject(new DOMException('Activation required', 'NotAllowedError'));
+  });
+  await host.keyboard.press('Escape');
+  await host.getByText('Mouse capture was blocked. Click Resume to continue.').waitFor();
+  assert.ok(await host.isVisible('#pause'), 'Pause menu closed without mouse capture');
+  await host.evaluate(() => {
+    delete document.getElementById('world').requestPointerLock;
+  });
   await host.click('#resume');
   await host.waitForSelector('#pause', { state: 'hidden' });
   await host.waitForFunction(() => document.pointerLockElement?.id === 'world');

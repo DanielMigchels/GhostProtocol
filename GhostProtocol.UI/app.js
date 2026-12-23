@@ -32,7 +32,8 @@ let view,
   finaleInput,
   scoreTimer,
   lastDown = -Infinity,
-  active = false;
+  active = false,
+  resuming = false;
 let yaw = 0,
   pitch = 0,
   stance = 0,
@@ -497,6 +498,7 @@ function release() {
   aim = false;
   if (active) controls();
   active = false;
+  resuming = false;
   if (document.pointerLockElement) document.exitPointerLock();
   if (playing) {
     $('pause').hidden = false;
@@ -504,18 +506,35 @@ function release() {
   }
 }
 function resume() {
-  active = true;
-  $('pause').hidden = true;
+  if (resuming) return;
   audio.enable();
+  if ($('pause').hidden) active = true;
+  else resuming = true;
   captureMouse();
 }
+function captureFailed(message = 'Mouse capture was blocked. Click Resume to continue.') {
+  if (!resuming) return;
+  resuming = false;
+  error(message);
+}
 async function captureMouse() {
-  if (document.pointerLockElement || !$('world').requestPointerLock) return;
+  if (document.pointerLockElement === $('world')) {
+    if (resuming) {
+      resuming = false;
+      active = true;
+      $('pause').hidden = true;
+    }
+    return;
+  }
+  if (!$('world').requestPointerLock) {
+    captureFailed('Mouse capture is not supported by this browser.');
+    return;
+  }
   try {
     await $('world').requestPointerLock();
   } catch (e) {
-    // Remote starts and Escape do not always count as browser activation.
-    if (e.name !== 'NotAllowedError' && e.name !== 'SecurityError' && e.name !== 'NotSupportedError')
+    if (resuming) captureFailed();
+    else if (e.name !== 'NotAllowedError' && e.name !== 'SecurityError' && e.name !== 'NotSupportedError')
       error(e.message);
   }
 }
@@ -592,12 +611,18 @@ function bind(callsigns) {
   $('fov').oninput();
   $('resume').onclick = resume;
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement) {
+    if (document.pointerLockElement === $('world')) {
+      if (resuming && playing) {
+        resuming = false;
+        active = true;
+        $('pause').hidden = true;
+      }
       if (!active) document.exitPointerLock();
     } else if (active) release();
   });
+  document.addEventListener('pointerlockerror', () => captureFailed());
   window.addEventListener('blur', () => {
-    if (active) release();
+    if (active || resuming) release();
   });
   document.addEventListener('mousemove', (e) => {
     if (!active || !state?.self.alive) return;
