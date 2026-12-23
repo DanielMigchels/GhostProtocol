@@ -70,8 +70,8 @@ export class Sound {
     if (!c || level < 0.35) return;
     const volume = Math.min(0.5, (level - 0.25) * 0.7);
     for (const [delay, pitch] of [
-      [0, 58],
-      [0.17, 46]
+      [0, 45],
+      [0.17, 36]
     ]) {
       const start = c.currentTime + delay,
         osc = c.createOscillator(),

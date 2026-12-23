@@ -169,8 +169,9 @@ try {
   await capture(host, 'spawn');
   await host.keyboard.press('Escape');
   await host.waitForSelector('#pause');
-  await host.keyboard.press('Escape');
+  await host.click('#resume');
   await host.waitForSelector('#pause', { state: 'hidden' });
+  await host.waitForFunction(() => document.pointerLockElement?.id === 'world');
   await host.keyboard.down('Shift');
   await host.keyboard.down('w');
   await until(
