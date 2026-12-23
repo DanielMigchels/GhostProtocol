@@ -8,7 +8,7 @@ Use a desktop browser with WebGL 2, hardware acceleration, keyboard and mouse. S
 
 The host selects a mode and layout. Try the western factory, central sniper hill or eastern ridge individually, combine two adjacent sectors, or choose Large for all five sectors including the northern rocks and southern freight yard. In Team Deathmatch click a player's team button to move them. Ready status is informational.
 
-**Start match** puts everyone straight into play. If the browser defers mouse capture, the next aim or fire press retries it. Escape opens the menu without pausing the match; press it again to resume. If the browser blocks mouse capture, the menu stays open: click **Resume** to try again.
+**Start match** puts everyone straight into play. If the browser defers mouse capture, the next aim or fire press retries it. Escape opens the menu without pausing the match; click **Resume** to return and capture the mouse. If capture is blocked, the menu stays open.
 
 | Input | Action |
 | --- | --- |
@@ -20,7 +20,7 @@ The host selects a mode and layout. Try the western factory, central sniper hill
 | F | Hold while scoped, if enabled, for a red point where the round would land (below the reticle at range) |
 | R | Reload |
 | Q or mouse wheel | Switch weapons if enabled |
-| Tab | Hold for standings |
+| Tab | Hold up the standings clipboard |
 
 Everything is read from the rifle: each magazine is open at the back, so you can see the brass cartridge bases without a HUD ammo counter. After every rifle shot the sight stays up for a moment, then you come off the scope while your hand works the bolt; keep aim held and the scope returns when the bolt closes. Rifle rounds pass through players, so one shot can hit two in a line. A reload lifts the rifle, swaps the magazine and lowers it again. Spawns are bunkers spread along every edge of the layout, and bots head for sniper spots toward the middle, each to its own. Your pulse is audible but never shown: sprinting and jumping raise your heart rate and make the scope wander, while lying still or crouching lets it settle. Eliminated players ragdoll, tumbling down steep ground, and your own view follows your body until respawn. Open **Controls & settings** to change sensitivity, field of view, motion, captions, volume, reticle contrast or graphics quality.
 

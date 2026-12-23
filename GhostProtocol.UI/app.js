@@ -303,6 +303,7 @@ function renderLobby(data) {
   }
 }
 function score(data, final = false) {
+  $('score').classList.toggle('in-world', !final);
   const tdm = rules.mode === 'tdm';
   const seconds = Math.max(0, Math.ceil(600 - data.time));
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -323,8 +324,19 @@ function score(data, final = false) {
     $('scores').append(row);
   };
   line('Callsign', tdm ? 'Team' : '', 'Kills / Deaths');
-  for (const p of [...data.players].sort((a, b) => b.kills - a.kills))
-    line(p.name, tdm ? teams[p.team] : '', `${p.kills} / ${p.deaths}`, p.id === me);
+  const players = [...data.players].sort((a, b) => b.kills - a.kills);
+  for (const p of players) line(p.name, tdm ? teams[p.team] : '', `${p.kills} / ${p.deaths}`, p.id === me);
+  if (!final)
+    view.clipboard.updateScores(
+      $('round').textContent,
+      $('scoreline').textContent,
+      players.map((p) => ({
+        name: p.name,
+        side: tdm ? teams[p.team] : '',
+        stats: `${p.kills} / ${p.deaths}`,
+        mine: p.id === me
+      }))
+    );
 }
 function snapshot(msg) {
   if (!playing) return;
@@ -431,7 +443,15 @@ function receive(msg) {
     case 'results': {
       // The winning kill arrives just before the result; let the body fall before the scoreboard covers it.
       const witnessed = playing && state && performance.now() - lastDown < 500;
-      finaleInput = { ...input(), forward: 0, right: 0, sprint: false, hold: false, aid: false };
+      finaleInput = {
+        ...input(),
+        forward: 0,
+        right: 0,
+        sprint: false,
+        hold: false,
+        aid: false,
+        scoreboard: false
+      };
       playing = false;
       finale = !!state;
       release();
@@ -487,7 +507,8 @@ function input() {
     aim,
     sprint: held && !aim,
     hold: held && aim,
-    aid: keys.has('KeyF')
+    aid: keys.has('KeyF'),
+    scoreboard: keys.has('Tab')
   };
 }
 function controls(type = 'input') {
@@ -665,7 +686,7 @@ function bind(callsigns) {
   });
   document.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && playing && !$('options').open) {
-      if (!e.repeat) active ? release() : resume();
+      if (!e.repeat && active) release();
       return;
     }
     if (!active) return;
@@ -702,6 +723,10 @@ function frame(time) {
     if (!state) return;
     // After the round ends, keep simulating bodies from a frozen, input-free viewpoint.
     const controls = playing ? input() : finaleInput;
+    $('black').classList.toggle(
+      'clipboard-visible',
+      playing && (!state.self.alive || dying) && controls.scoreboard
+    );
     if (state.self.alive && !dying) view.draw(dt, state, controls, rules, me);
     else view.dead(dt, state, controls, me);
   } else if (page) view.menu(time * 0.001, lobby?.players.length ?? 1);

@@ -67,7 +67,7 @@ export function limb(kind) {
 }
 
 // The local origin is the centre of the object being gripped, not the wrist.
-function glove(side) {
+export function glove(side) {
   const hand = model(`glove${side}`, (g) => {
     piece(g, rounded(0.038, 0.079, 0.072, 0.014), 'glove', side * 0.038, -0.005, 0.005);
     piece(g, rounded(0.014, 0.052, 0.044, 0.005), 'webbing', side * 0.055, 0, 0.003);
@@ -237,6 +237,8 @@ export function weapon() {
       0.123 * (1 - ads) - 0.14 * swap + 0.35 * load + 0.54 * run,
       0.33 * swap - 0.57 * load + (-0.19 + 0.065 * s.walk) * run + 0.18 * work
     );
+    // Let the slung rifle fall out of view while the support hand reloads the pistol.
+    rifle.position.y -= reloadP * 0.9;
     pistol.visible = swap > 0.001;
     pistol.position.set(
       0.153 * (1 - s.ads) - 0.048 * reloadP,

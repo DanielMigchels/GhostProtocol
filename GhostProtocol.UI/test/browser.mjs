@@ -161,6 +161,35 @@ try {
   await guest.waitForSelector('#hud');
   assert.ok(await guest.isHidden('#pause'));
   await enter(host);
+  const reloadPose = await host.evaluate(async () => {
+    const { weapon } = await import('/weapon.js');
+    const gun = weapon();
+    const state = {
+      swap: 1,
+      ads: 0,
+      reload: 0,
+      pistol: true,
+      sprint: 0,
+      cycle: 1,
+      kick: 0,
+      walk: 0,
+      bob: 0,
+      prone: 0,
+      rifle: 4,
+      sidearm: 9,
+      wounded: false,
+      dt: 0.016
+    };
+    const rifle = gun.children[0];
+    gun.update(state);
+    const held = rifle.position.y;
+    gun.update({ ...state, reload: 0.4 });
+    const dropped = rifle.position.y;
+    gun.update(state);
+    return { held, dropped, restored: rifle.position.y };
+  });
+  assert.ok(reloadPose.dropped < reloadPose.held - 0.8, 'Rifle did not drop for the pistol reload');
+  assert.equal(reloadPose.restored, reloadPose.held, 'Rifle did not return after reload interruption');
   const first = frames.find((m) => m.type === 'state');
   assert.equal(first.seen.length, 0);
   assert.equal(first.players.length, 2);
@@ -169,11 +198,14 @@ try {
   await capture(host, 'spawn');
   await host.keyboard.press('Escape');
   await host.waitForSelector('#pause');
+  await host.keyboard.press('Escape');
+  assert.ok(await host.isVisible('#pause'), 'Escape should not resume a paused match');
+  assert.equal(await host.evaluate(() => document.pointerLockElement), null);
   await host.evaluate(() => {
     document.getElementById('world').requestPointerLock = () =>
       Promise.reject(new DOMException('Activation required', 'NotAllowedError'));
   });
-  await host.keyboard.press('Escape');
+  await host.click('#resume');
   await host.getByText('Mouse capture was blocked. Click Resume to continue.').waitFor();
   assert.ok(await host.isVisible('#pause'), 'Pause menu closed without mouse capture');
   await host.evaluate(() => {
@@ -249,8 +281,18 @@ try {
         ),
       'Sidearm shot'
     );
+    await host.keyboard.press('r');
+    await until(
+      () => frames.some((m) => m.type === 'state' && m.self.pistol && m.self.reload > 0),
+      'Pistol reload did not start'
+    );
+    await until(
+      () =>
+        frames.some((m) => m.type === 'state' && m.self.pistol && m.self.sidearm === 10 && !m.self.reload),
+      'Pistol reload did not finish'
+    );
   }
-  const sidearm = thorough ? 9 : 10;
+  const sidearm = 10;
   await host.keyboard.press('q');
   await until(
     () =>
@@ -271,8 +313,10 @@ try {
   );
   await host.keyboard.down('Tab');
   await host.waitForSelector('#score');
+  assert.ok(await host.locator('#score').evaluate((node) => node.classList.contains('in-world')));
   assert.equal(await host.locator('#scores .person.me').count(), 1);
   assert.match(await host.locator('#scores .person.me').innerText(), /North/);
+  await capture(host, 'clipboard');
   await host.keyboard.up('Tab');
   await host.waitForSelector('#score', { state: 'hidden' });
   // The guest leaving ends the round.

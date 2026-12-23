@@ -8,7 +8,7 @@ Keep both multiplayer modes fast and fair by giving every participant the same a
 
 ### Requirement: Immediate control
 
-The game SHALL activate the match for all members at round start without a separate confirmation. Escape SHALL toggle the local match menu without pausing the server.
+The game SHALL activate the match for all members at round start without a separate confirmation. Escape SHALL open the local match menu without pausing the server. Resuming from that menu SHALL require clicking Resume.
 
 #### Scenario: Guest did not click Start
 
@@ -18,7 +18,8 @@ The game SHALL activate the match for all members at round start without a separ
 #### Scenario: Resume from the menu
 
 - **WHEN** a player opens the match menu with Escape and presses Escape again
-- **THEN** the menu closes and control returns without rejoining or retaining held inputs
+- **THEN** the menu remains open and mouse capture is not requested
+- **AND** clicking Resume restores control after mouse capture succeeds, without retaining held inputs
 
 ### Requirement: Authoritative game state
 

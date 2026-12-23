@@ -48,7 +48,7 @@ Draw the blurred surroundings, the first-person weapon, then the magnified disc,
 
 ### Present the menu as field equipment
 
-The menu is an olive-drab steel field set docked along the bottom of the live scene, not a themed web page. It has a stencilled nameplate, the callsign on a stamped identity tag, heavy Host and Join keys with engaged lamps (Host carries a yellow identification band) and a link lamp that blinks amber until the server answers. Forms are paperwork on canvas-covered boards that rest on the set: a request form to host, a session directory to join, and the lobby as a five-paragraph operation order (situation and terrain map, mission, execution rules, personnel, signal log). In the lobby the set folds to a status strip. Pause, scoreboard, settings and errors use the same paper, binder and teletype materials.
+The menu is an olive-drab steel field set docked along the bottom of the live scene, not a themed web page. It has a stencilled nameplate, the callsign on a stamped identity tag, heavy Host and Join keys with engaged lamps (Host carries a yellow identification band) and a link lamp that blinks amber until the server answers. Forms are paperwork on canvas-covered boards that rest on the set: a request form to host, a session directory to join, and the lobby as a five-paragraph operation order (situation and terrain map, mission, execution rules, personnel, signal log). In the lobby the set folds to a status strip. Pause, final results, settings and errors use the same paper, binder and teletype materials.
 
 Typefaces follow how a mark was made: crate stencil for the name, painted equipment stencil for keys and stamps, printed condensed gothic for form labels and typewriter for entries and live data. Paint wear, paper fibre, canvas weave and stamp ink are generated in CSS and inline SVG; all fonts are bundled with licences. Keep every control a native button, input, select or checkbox so keyboard focus and testing are unchanged.
 
@@ -56,7 +56,7 @@ Typefaces follow how a mark was made: crate stencil for the name, painted equipm
 
 Show a callsign shuffle, paired session actions and stacked mode choices over the live world. Share the radio word list with the server; bots choose unused words. Keep lobby rules authoritative. Enable the pistol for new rooms, not as a saved host preference.
 
-Activate local controls for all players on start. Mouse capture is separate: a browser can reject pointer lock on a remote start or after Escape. Keep the game live and retry capture on mouse input. Escape or capture loss releases held controls; Escape from the menu resumes. Rate-limit wheel bursts and send the same switch intent as Q.
+Activate local controls for all players on start. Mouse capture is separate: a browser can reject pointer lock on a remote start or after Escape. Keep the game live and retry capture on mouse input at initial entry. Escape or capture loss releases held controls; only the Resume button resumes from the menu. Rate-limit wheel bursts and send the same switch intent as Q.
 
 ### Make the terrain playable
 
@@ -68,7 +68,7 @@ Spawns line the whole outer edge of each layout instead of fixed lanes. Slots st
 
 Jumping gives the server-side player a vertical velocity: 4.6 m/s upward under 12 m/s² gravity, about 0.9 m high and 0.77 s in the air. The horizontal velocity at take-off is stored and used until landing, so keys and the view cannot steer the jump; a wall cancels only the blocked axis. Horizontal collision is unchanged, so cover, walls and the boundary stay solid and a jump never climbs onto an object. A jump press from crouch or prone stands the player first. The client starts the same arc with the same stored velocity immediately. While airborne it ignores vertical corrections and lands locally if the server reports the player on the ground for more than half a second.
 
-Heart rate is a private 0 to 1 server value for each participant. It rises while sprinting (full in about ten seconds), jumps and wounds, and falls while walking, standing, crouched and prone, with prone fastest (calm again in about eight seconds). Aim sway is the old baseline times a factor from 0.5 at rest to 3 at full exertion, plus a small pulse locked to the heartbeat. A raised rate also lengthens settling after the scope comes up, and breath hold steadies but does not erase it. Airborne aim is doubly unsteady. The beat count is sent with the owner's snapshot so audio and the pulse agree. Opponents never receive it. There is no meter, number or bar.
+Heart rate is a private 0 to 1 server value for each participant. It rises while sprinting (full in about ten seconds), jumps and wounds, and falls while walking, standing, crouched and prone, with prone fastest (calm again in about eight seconds). Aim sway is the old baseline times a factor from 0.5 at rest to 3 at full exertion, plus a small pulse locked to the heartbeat. A raised rate also lengthens settling after the scope comes up, and breath hold steadies but does not erase it. Airborne aim is doubly unsteady. The beat count is sent with the owner's snapshot so audio and the pulse agree. The heartbeat uses soft, low-frequency paired pulses with a quiet overtone for small speakers. Opponents never receive it. There is no meter, number or bar.
 
 ### Resolve eliminations the moment the shot lands
 
@@ -96,7 +96,9 @@ The rifle reload lifts the rifle, brings the left hand to the box magazine, with
 
 The sprint carry lowers and angles the rifle and swings it with the stride. Stride phase advances with time rather than distance, at about two steps per second walking and about 2.6 sprinting, so a sprint no longer looks frantic. While aiming, the lens, housing and reticle move by the on-screen offset of the rifle model's optic from its rest pose, including stride sway and the recoil kick. The optic therefore moves with the rifle, and the aim point does not change.
 
-With the pistol drawn, the rifle stays in view low on the left in the left hand, which lets go during a pistol reload. Other players see it slung diagonally across the back and a pistol in the hand.
+With the pistol drawn, the rifle stays in view low on the left in the left hand, dropping out of view while that hand reloads the pistol and returning afterwards. Other players see it slung diagonally across the back and a pistol in the hand.
+
+During play, holding Tab raises a clipboard in the left hand; its paper shows the current standings, including the highlighted local player. The accessible text mirrors the clipboard. Final results retain the separate results screen.
 
 Magazines show the rear faces of the brass in an open back. Cartridges disappear as they are used, but an exact count is not a requirement.
 

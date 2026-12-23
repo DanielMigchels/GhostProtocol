@@ -71,7 +71,7 @@ Both weapons SHALL carry a magazine whose open back shows the rear faces of the 
 #### Scenario: Inspect standings
 
 - **WHEN** a player holds Tab
-- **THEN** the roster and current mode's scores appear, with time remaining for a timed match
+- **THEN** the player holds up a physical clipboard showing the roster and current mode's scores, with time remaining for a timed match
 - **AND** the player's own row is highlighted, including on the final standings
 - **AND** releasing Tab dismisses the scoreboard
 
@@ -83,6 +83,12 @@ Both weapons SHALL carry a magazine whose open back shows the rear faces of the 
 ### Requirement: Readable weapon handling
 
 Weapon actions SHALL be animated from the authoritative timers. The rifle SHALL be held level, without a cant, at the hip and in the aim. A rifle reload SHALL lift the rifle, swap the magazine with the left hand and lower the rifle. A pistol reload SHALL drop the magazine from the grip and seat a fresh one.
+
+#### Scenario: Reload the pistol
+
+- **WHEN** a player reloads the pistol
+- **THEN** the rifle drops out of view as the left hand exchanges the pistol magazine
+- **AND** the rifle returns to the support hand when the reload finishes or is interrupted
 
 #### Scenario: Reload the rifle
 

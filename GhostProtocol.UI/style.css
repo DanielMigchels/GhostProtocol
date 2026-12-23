@@ -1157,6 +1157,13 @@ aside {
   pointer-events: none;
   background: #12140c4d;
 }
+#score.in-world {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .card {
   width: min(560px, 92vw);
 }
@@ -1518,6 +1525,10 @@ dd {
 #black.on {
   opacity: 1;
   transition: opacity 0.4s ease-in 0.45s;
+}
+#black.on.clipboard-visible {
+  opacity: 0;
+  transition: none;
 }
 #scope,
 #friendly,

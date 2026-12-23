@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.js';
 import { world, ground, inside, vec, clamp, BOLT, boltCycle } from './world.js';
 import { soldier } from './figure.js';
 import { weapon } from './weapon.js';
+import { clipboard } from './clipboard.js';
 import { Ragdolls } from './ragdoll.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,9 +27,11 @@ export class View {
     this.arms = new T.Scene();
     this.handCamera = new T.PerspectiveCamera(62, 1, 0.02, 4);
     this.gun = weapon();
+    this.clipboard = clipboard();
+    this.boardAmount = 0;
     const light = new T.DirectionalLight(0xffe5bd, 2.5);
     light.position.set(-2, 5, 1);
-    this.arms.add(this.gun, light, new T.HemisphereLight(0xfffae6, 0xb7a48b, 1.5));
+    this.arms.add(this.gun, this.clipboard, light, new T.HemisphereLight(0xfffae6, 0xb7a48b, 1.5));
     this.figures = [];
     this.impacts = [];
     this.kick = this.ads = this.swap = this.phase = this.sprint = 0;
@@ -173,6 +176,8 @@ export class View {
   reset() {
     this.ragdolls.clear();
     this.dying = 0;
+    this.boardAmount = 0;
+    this.clipboard.visible = false;
     this.air = false;
     this.vy = 0;
   }
@@ -295,7 +300,9 @@ export class View {
     this.ads = clamp(this.ads + (aim && !(reloading && !self.pistol) ? 1 : -1) * dt * 7, 0, 1);
     this.swap = clamp(this.swap + (self.pistol ? 1 : -1) * dt * 5, 0, 1);
     this.eye += (self.eyeHeight - this.eye) * (1 - Math.exp(-dt * 16));
-    const scoped = !self.pistol && this.swap === 0 && this.ads >= 0.98;
+    this.boardAmount = clamp(this.boardAmount + (input.scoreboard ? 1 : -1) * dt * 7, 0, 1);
+    const scoped =
+      !input.scoreboard && this.boardAmount === 0 && !self.pistol && this.swap === 0 && this.ads >= 0.98;
     const stride = Math.sin(this.phase * 2) * this.sprint * motion;
     cam.position.copy(this.position);
     cam.position.y += this.eye + stride * 0.03;
@@ -355,6 +362,9 @@ export class View {
       cycle,
       dt
     });
+    this.gun.position.y -= this.boardAmount * 1.1;
+    this.clipboard.visible = this.boardAmount > 0;
+    this.clipboard.position.y = -0.04 - (1 - this.boardAmount) * 0.8;
     $('scope').hidden = !scoped;
     $('point').hidden = true;
     if (scoped) {
@@ -414,6 +424,21 @@ export class View {
     cam.updateProjectionMatrix();
     this.scene.update(cam, state.time, state.wind, state.rain, state.visibility, false);
     r.setRenderTarget(null);
+    if (input.scoreboard) {
+      // No live world view is exposed while waiting to respawn.
+      const color = r.getClearColor(new T.Color()).clone(),
+        alpha = r.getClearAlpha();
+      r.setClearColor(0x000000, 1);
+      r.clear();
+      r.setClearColor(color, alpha);
+      this.gun.visible = false;
+      this.clipboard.visible = true;
+      this.clipboard.position.y = -0.04;
+      r.clearDepth();
+      r.render(this.arms, this.handCamera);
+      this.gun.visible = true;
+      return;
+    }
     r.clear();
     r.render(this.scene, cam);
   }

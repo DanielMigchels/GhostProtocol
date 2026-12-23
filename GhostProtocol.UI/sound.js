@@ -70,19 +70,31 @@ export class Sound {
     if (!c || level < 0.35) return;
     const volume = Math.min(0.5, (level - 0.25) * 0.7);
     for (const [delay, pitch] of [
-      [0, 36],
-      [0.17, 30]
+      [0, 29],
+      [0.19, 24]
     ]) {
       const start = c.currentTime + delay,
         osc = c.createOscillator(),
         gain = c.createGain();
       osc.frequency.setValueAtTime(pitch, start);
-      osc.frequency.exponentialRampToValueAtTime(pitch * 0.62, start + 0.13);
-      gain.gain.setValueAtTime(volume * (delay ? 0.7 : 1), start);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.72, start + 0.17);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume * (delay ? 0.55 : 1), start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
       osc.connect(gain).connect(this.master);
       osc.start(start);
-      osc.stop(start + 0.16);
+      osc.stop(start + 0.21);
+      // The soft overtone keeps the low pulse audible on smaller speakers.
+      const overtone = c.createOscillator(),
+        overtoneGain = c.createGain();
+      overtone.frequency.setValueAtTime(pitch * 2, start);
+      overtone.frequency.exponentialRampToValueAtTime(pitch * 1.44, start + 0.17);
+      overtoneGain.gain.setValueAtTime(0.0001, start);
+      overtoneGain.gain.exponentialRampToValueAtTime(volume * (delay ? 0.1 : 0.18), start + 0.025);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
+      overtone.connect(overtoneGain).connect(this.master);
+      overtone.start(start);
+      overtone.stop(start + 0.21);
     }
     if (level > 0.75) describe('Heart pounding');
   }
