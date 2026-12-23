@@ -72,9 +72,9 @@ On death the player collapses as a ragdoll carrying their momentum and the force
 
 ## From browser to match
 
-Open straight onto a live 3D pan across the map. Keep **Create session** and **Join session** over the scene. Public rooms show their layout, rules, player count and ping. Private rooms can require a password.
+Open straight onto a live 3D pan across the map. Below it sits the menu: an olive-drab field set with the callsign on a stamped identity tag and heavy **Host** and **Join** keys. Hosting fills in a request form and joining opens a session directory, both clipped to boards that rest on the set. Public rooms show their layout, rules, player count and ping. Private rooms can require a password.
 
-Roll a radio callsign or type your own. In the lobby, see the players, chat, ready up and preview the selected layout. The host chooses a highlighted mode button, layout, pistol and aim-aid rules, swaps players between teams and fills empty places with named bots. Start drops everyone into play. Escape toggles the local menu.
+Roll a radio callsign or type your own. The lobby is an operation order: see the players, chat on the signal log, ready up and preview the selected layout on a printed field map. The host ticks the mode, chooses the layout, pistol and aim-aid rules, swaps players between teams and fills empty places with named bots. Start drops everyone into play. Escape toggles the local menu.
 
 **Easy, Medium and Hard** bots differ in reaction time and aim consistency. All use the same visibility, sound, weather and weapon rules as players. A solo player can start a room with just bots to learn the map.
 

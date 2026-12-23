@@ -13,6 +13,7 @@ const labels = {
 };
 const levels = ['', 'Easy', 'Medium', 'Hard'];
 const teams = ['Alpha', 'Bravo'];
+const phases = { lobby: 'Forming', play: 'In progress', results: 'Debrief' };
 const audio = new Sound();
 const prefs = ['fov', 'sensitivity', 'volume', 'low', 'reduced', 'contrast', 'captions'];
 const keys = new Set();
@@ -67,8 +68,18 @@ function send(type, body = {}) {
 }
 function show(id) {
   page = id;
-  for (const el of document.querySelectorAll('.panel')) el.hidden = el.id !== id;
+  // The operator tag and session keys stay on the set while a form lies over it.
+  const desk = id === 'createRoom' || id === 'browser';
+  for (const el of document.querySelectorAll('.panel'))
+    el.hidden = el.id !== id && !(el.id === 'home' && desk);
   $('menu').hidden = !id;
+  if (id) $('menu').dataset.page = id;
+  for (const [key, target] of [
+    ['create', 'createRoom'],
+    ['join', 'browser']
+  ])
+    if (id === target) $(key).setAttribute('aria-current', 'page');
+    else $(key).removeAttribute('aria-current');
   if (id) {
     playing = false;
     finale = false;
@@ -115,6 +126,7 @@ function rooms(list) {
     let btn = previous.get(room.id);
     if (!btn) {
       btn = action('', () => {
+        if (!callsign()) return;
         roomId = room.id;
         if (room.locked) {
           $('unlock').hidden = false;
@@ -123,51 +135,109 @@ function rooms(list) {
         } else send('join', { id: roomId, name: $('name').value });
       });
       btn.dataset.roomId = room.id;
-      btn.append(element('span', ''), element('small', ''));
+      btn.append(element('span', '', 't'), element('span', 'Password', 'lock'), element('span', '', 'n'));
+      btn.append(element('small', ''));
       container.append(btn);
     }
     previous.delete(room.id);
-    btn.firstElementChild.textContent = `${room.title}  /  ${room.count} of 12${room.locked ? '  /  Locked' : ''}`;
+    const [title, lock, strength, orders] = btn.children;
+    title.textContent = room.title;
+    lock.hidden = !room.locked;
+    strength.textContent = `${room.count}/12`;
     const r = room.rules;
     const mode = r.mode === 'tdm' ? 'Team Deathmatch' : 'Free for All';
-    btn.lastElementChild.textContent = `${mode} · ${labels[r.layout]} · ${r.pistol ? 'Pistol' : 'Rifles only'} · Aim aid ${r.aid ? 'on' : 'off'} · ${latency} ms · ${room.phase}`;
+    orders.textContent = `${mode} · ${labels[r.layout]} · ${r.pistol ? 'Pistol' : 'Rifles only'} · Aim aid ${r.aid ? 'on' : 'off'} · ${latency} ms · ${phases[room.phase] ?? room.phase}`;
     btn.disabled = room.phase !== 'lobby' || room.count >= 12;
   }
   for (const stale of previous.values()) stale.remove();
 }
+// Print the layout like a field map: contour bands, grid, hard cover in ink and spawn marks.
 function preview(layout) {
   const c = $('preview'),
     ctx = c.getContext('2d'),
     map = maps[layout];
   if (c.dataset.layout === layout) return;
   c.dataset.layout = layout;
-  ctx.fillStyle = '#091920';
-  ctx.fillRect(0, 0, c.width, c.height);
-  const sx = 460 / (map.right - map.left),
-    sz = 87 / map.depth;
-  const px = (x) => 10 + (x - map.left) * sx,
-    pz = (z) => 96 + z * sz;
-  for (let x = map.left; x < map.right; x++)
-    for (let z = -map.depth; z < map.depth; z++) {
-      if (!inside(map, x + 0.5, z + 0.5)) continue;
-      const height = Math.max(0, ground(x, z));
-      ctx.fillStyle = `hsl(180 24% ${23 + Math.floor(height / 2) * 5}%)`;
-      ctx.fillRect(px(x), pz(z), sx + 0.5, sz + 0.5);
+  const width = map.right - map.left,
+    rows = map.depth * 2;
+  const s = Math.min((c.width - 24) / width, (c.height - 24) / rows);
+  const ox = (c.width - width * s) / 2,
+    oz = c.height / 2;
+  const px = (x) => ox + (x - map.left) * s,
+    pz = (z) => oz + z * s;
+  ctx.clearRect(0, 0, c.width, c.height);
+  const band = [];
+  for (let i = 0; i < width; i++)
+    for (let j = 0; j < rows; j++) {
+      const x = map.left + i,
+        z = j - map.depth;
+      band[i * rows + j] = inside(map, x + 0.5, z + 0.5) ? Math.floor(Math.max(0, ground(x, z)) / 2.5) : -1;
     }
+  const at = (i, j) => (i < width && j < rows ? band[i * rows + j] : -1);
+  for (let i = 0; i < width; i++)
+    for (let j = 0; j < rows; j++) {
+      const b = at(i, j);
+      if (b < 0) continue;
+      ctx.fillStyle = `hsl(${68 - b * 5} ${26 + b * 2}% ${62 - b * 4.5}% / ${0.16 + b * 0.045})`;
+      ctx.fillRect(px(map.left + i), pz(j - map.depth), s + 0.4, s + 0.4);
+    }
+  for (let i = 0; i < width; i++)
+    for (let j = 0; j < rows; j++) {
+      const b = at(i, j),
+        x = px(map.left + i),
+        z = pz(j - map.depth);
+      for (const [n, x1, z1, x2, z2] of [
+        [at(i + 1, j), x + s, z, x + s, z + s],
+        [at(i, j + 1), x, z + s, x + s, z + s]
+      ]) {
+        if (n === b || (b < 0 && n < 0)) continue;
+        const edge = b < 0 || n < 0;
+        ctx.strokeStyle = edge ? '#29271f' : '#7a5530';
+        ctx.lineWidth = edge ? 1.6 : Math.max(b, n) % 4 === 0 ? 1.3 : 0.7;
+        ctx.beginPath();
+        ctx.moveTo(x1, z1);
+        ctx.lineTo(x2, z2);
+        ctx.stroke();
+      }
+    }
+  ctx.font = '600 9px Printed, sans-serif';
+  ctx.textAlign = 'center';
+  for (let x = Math.ceil(map.left / 25) * 25; x <= map.right; x += 25) {
+    ctx.fillStyle = '#29271f2e';
+    ctx.fillRect(px(x), 6, 1, c.height - 12);
+    ctx.fillStyle = '#5d5746';
+    ctx.fillText(String(Math.round(x - map.left)).padStart(3, '0'), px(x), 10);
+  }
+  for (let z = -Math.floor(map.depth / 25) * 25; z <= map.depth; z += 25) {
+    ctx.fillStyle = '#29271f2e';
+    ctx.fillRect(6, pz(z), c.width - 12, 1);
+  }
   for (const b of map.blocks) {
     if (b.kind === 'roof') continue;
-    ctx.fillStyle = b.kind === 'container' ? '#d6a16b' : '#99a8a5';
-    ctx.fillRect(px(b.x - b.w / 2), pz(b.z - b.d / 2), b.w * sx, b.d * sz);
+    ctx.fillStyle = b.kind === 'container' ? '#6b5a3a' : '#2c2a21';
+    ctx.fillRect(px(b.x - b.w / 2), pz(b.z - b.d / 2), Math.max(1.5, b.w * s), Math.max(1.5, b.d * s));
   }
   for (const p of map.spawns) {
-    ctx.fillStyle = p.z > 0 ? '#deff55' : '#ff947e';
-    ctx.fillRect(px(p.x) - 2, pz(p.z) - 2, 5, 5);
+    const x = px(p.x),
+      z = pz(p.z);
+    if (p.z > 0) {
+      ctx.fillStyle = '#2f4d7a';
+      ctx.fillRect(x - 3.5, z - 2.5, 7, 5);
+    } else {
+      ctx.fillStyle = '#9a3326';
+      ctx.beginPath();
+      ctx.moveTo(x, z - 4);
+      ctx.lineTo(x + 4, z);
+      ctx.lineTo(x, z + 4);
+      ctx.lineTo(x - 4, z);
+      ctx.fill();
+    }
   }
-  ctx.font = 'bold 22px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'white';
-  ctx.shadowColor = '#000';
-  ctx.shadowBlur = 4;
+  ctx.font = '15px Typed, monospace';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#d6cba5d9';
+  ctx.fillStyle = '#29271f';
   for (const [x, z, name] of [
     [-72, 0, 'FOUNDRY'],
     [0, 0, 'HIGHPOINT'],
@@ -175,9 +245,19 @@ function preview(layout) {
     [0, -66, 'NORTH'],
     [0, 68, 'SOUTH']
   ]) {
-    if (inside(map, x, z)) ctx.fillText(name, px(x), pz(z) + 5);
+    if (!inside(map, x, z)) continue;
+    ctx.strokeText(name, px(x), pz(z) + 5);
+    ctx.fillText(name, px(x), pz(z) + 5);
   }
-  ctx.shadowBlur = 0;
+  const nx = c.width - 16;
+  ctx.beginPath();
+  ctx.moveTo(nx, 8);
+  ctx.lineTo(nx + 5, 22);
+  ctx.lineTo(nx, 18);
+  ctx.lineTo(nx - 5, 22);
+  ctx.fill();
+  ctx.font = '600 10px Printed, sans-serif';
+  ctx.fillText('N', nx, 34);
 }
 function renderLobby(data) {
   lobby = data;
@@ -185,8 +265,8 @@ function renderLobby(data) {
   rules = data.rules;
   const host = me === data.host;
   $('roomTitle').textContent = data.title;
-  $('roomInfo').textContent =
-    `${data.locked ? 'Protected' : 'Open'} · ${data.players.length}/12 · ${host ? 'Host' : 'Guest'}`;
+  $('roomInfo').textContent = data.locked ? 'Protected session' : 'Open session';
+  $('strength').textContent = `Strength ${data.players.length} of 12 · ${host ? 'You command' : 'Attached'}`;
   for (const button of $('mode').children) {
     button.disabled = !host;
     button.setAttribute('aria-pressed', String(button.value === rules.mode));
@@ -201,17 +281,18 @@ function renderLobby(data) {
   $('bots').hidden = $('start').hidden = !host;
   $('addBot').disabled = data.players.length >= 12;
   $('roster').replaceChildren();
-  for (const p of data.players) {
+  for (const [i, p] of data.players.entries()) {
     const row = element('div', '', 'person');
+    row.append(element('i', String(i + 1).padStart(2, '0')));
     row.append(element('span', p.name + (p.id === me ? ' (you)' : '')));
     const status = p.difficulty
-      ? levels[p.difficulty]
+      ? `Bot · ${levels[p.difficulty]}`
       : p.ready
         ? 'Ready'
         : p.id === data.host
           ? 'Host'
           : 'Waiting';
-    row.append(element('small', status));
+    row.append(element('small', status, p.ready && !p.difficulty ? 'stamp' : ''));
     if (rules.mode === 'tdm')
       row.append(
         host ? action(teams[p.team], () => send('team', { id: p.id })) : element('small', teams[p.team])
@@ -226,10 +307,10 @@ function score(data, final = false) {
   const seconds = Math.max(0, Math.ceil(600 - data.time));
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   $('round').textContent = final
-    ? 'Final scores · Returning to lobby'
+    ? 'After action · back to lobby'
     : tdm
       ? `Team Deathmatch / ${clock}`
-      : 'Free for all / First to 20';
+      : 'Free for All / first to 20';
   $('scoreline').textContent = final
     ? data.result
     : tdm
@@ -272,7 +353,8 @@ function receive(msg) {
       break;
     case 'pong':
       latency = Math.max(1, Math.round(performance.now() - pingTime));
-      $('status').textContent = `Online · ${latency} ms`;
+      $('status').textContent = 'Online';
+      $('latency').textContent = `${latency} ms round trip`;
       break;
     case 'rooms':
       rooms(msg.rooms);
@@ -289,8 +371,12 @@ function receive(msg) {
       show('home');
       break;
     case 'chat': {
-      const log = $('log');
-      log.append(element('div', `${msg.name}: ${msg.text}`));
+      const log = $('log'),
+        now = new Date();
+      const line = element('div', `${msg.name}: ${msg.text}`);
+      // Radio logs carry a four-digit local time group.
+      line.dataset.time = [now.getHours(), now.getMinutes()].map((n) => String(n).padStart(2, '0')).join('');
+      log.append(line);
       if (log.children.length > 60) log.firstElementChild.remove();
       log.scrollTop = log.scrollHeight;
       break;
@@ -384,6 +470,7 @@ function connect() {
     show('home');
     $('status').classList.remove('online');
     $('status').textContent = 'Reconnecting';
+    $('latency').textContent = '';
     $('create').disabled = $('join').disabled = true;
     setTimeout(connect, 1700);
   };
@@ -439,19 +526,27 @@ function bind(callsigns) {
     const pick = (n) => Math.floor(Math.random() * n);
     $('name').value = `${choices[pick(choices.length)]} ${1 + pick(6)}-${1 + pick(9)}`;
     localStorage.setItem('gp-name', $('name').value);
+    $('name').dispatchEvent(new Event('input'));
   };
   $('shuffle').onclick = shuffle;
   $('name').value = localStorage.getItem('gp-name') || '';
   if (!$('name').value || /^Ghost \d{3}$/.test($('name').value)) shuffle();
   $('create').disabled = $('join').disabled = true;
+  // The request form signs with the callsign on the tag, which stays editable beside it.
+  const sign = () => {
+    $('requester').textContent = $('name').value.trim();
+    $('title').placeholder = `${$('name').value.trim() || 'My'}'s room`;
+  };
+  $('name').addEventListener('input', sign);
   $('create').onclick = () => {
     if (!callsign()) return;
-    $('title').placeholder = `${$('name').value}'s room`;
+    sign();
     show('createRoom');
   };
   $('createFirst').onclick = $('create').onclick;
   $('creation').onsubmit = (e) => {
     e.preventDefault();
+    if (!callsign()) return;
     send('create', { name: $('name').value, title: $('title').value, password: $('password').value });
   };
   $('join').onclick = () => {
@@ -460,6 +555,7 @@ function bind(callsigns) {
   $('refresh').onclick = () => send('list');
   $('unlock').onsubmit = (e) => {
     e.preventDefault();
+    if (!callsign()) return;
     send('join', { name: $('name').value, id: roomId, password: $('entry').value });
   };
   document.querySelectorAll('.back').forEach((b) => (b.onclick = () => show('home')));
@@ -590,6 +686,10 @@ async function boot() {
   const [response, names] = await Promise.all([fetch('/arenas'), fetch('/callsigns')]);
   if (!response.ok) throw new Error(`Map server returned ${response.status}`);
   if (!names.ok) throw new Error(`Callsign server returned ${names.status}`);
+  // The map preview is drawn on a canvas, so its typefaces must be ready first.
+  await Promise.all(['15px Typed', '600 9px Printed'].map((font) => document.fonts.load(font))).catch(
+    () => {}
+  );
   bind(await names.json());
   maps = await response.json();
   view = new View(maps);

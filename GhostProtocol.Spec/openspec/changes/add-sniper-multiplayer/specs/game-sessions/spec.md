@@ -8,11 +8,11 @@ Let friends enter a match together from a desktop browser and let a single playe
 
 ### Requirement: Live main menu and room discovery
 
-The game SHALL open on a live 3D pan across the playable map with Create session and Join session actions. The public room list SHALL show layout, mode, weapon and aim-aid rules, player count and ping.
+The game SHALL open on a live 3D pan across the playable map with Host and Join session actions. The public room list SHALL show layout, mode, weapon and aim-aid rules, player count and ping.
 
 #### Scenario: Find a rifle-only match
 
-- **WHEN** a player opens Join session from the main menu
+- **WHEN** a player opens Join from the main menu
 - **THEN** the player can identify a rifle-only room, see its layout and network latency, and select it before entering
 
 #### Scenario: No public rooms
@@ -22,7 +22,7 @@ The game SHALL open on a live 3D pan across the playable map with Create session
 
 ### Requirement: Operator identity
 
-The menu SHALL present an editable, persistent callsign and a shuffle button alongside distinct Create and Join actions. Players and bots SHALL use the same military-style generator vocabulary.
+The menu SHALL present an editable, persistent callsign and a shuffle button alongside distinct Host and Join actions. Players and bots SHALL use the same military-style generator vocabulary.
 
 #### Scenario: Roll another callsign
 

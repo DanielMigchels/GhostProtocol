@@ -63,3 +63,8 @@ Local container playtest: two Chromium clients agreed on the 20-kill result and 
 - [x] 7.5 Add the ragdoll, slope sliding, victim fall camera and removal after rest. Keep a seen winning kill falling for about two seconds before the final standings.
 - [x] 7.6 Redraw both magazines with visible case bases, rebuild the reload, add bolt work and a sprint carry and move the optic with the rifle.
 - [x] 7.7 Update tests, check the browser flow and screenshots, rebuild the image and re-validate the specification.
+
+## 8. Field equipment menu
+
+- [x] 8.1 Rebuild the menu as an olive-drab field set with a stamped callsign tag, Host and Join keys, a link lamp and paperwork boards for hosting, the session directory and the operation-order lobby.
+- [x] 8.2 Restyle pause, scoreboard, settings and error notices in the same materials, bundle the stencil, printed and typewriter faces with licences and keep the browser flow passing.

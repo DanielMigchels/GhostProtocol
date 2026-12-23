@@ -13,7 +13,18 @@
              Link="wwwroot/vendor/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(UI)/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2"
              Link="wwwroot/vendor/display.woff2" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2"
+             Link="wwwroot/vendor/printed.woff2" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/stardos-stencil/files/stardos-stencil-latin-700-normal.woff2"
+             Link="wwwroot/vendor/crate.woff2" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/allerta-stencil/files/allerta-stencil-latin-400-normal.woff2"
+             Link="wwwroot/vendor/stencil.woff2" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2"
+             Link="wwwroot/vendor/typed.woff2" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(UI)/node_modules/three/LICENSE" Link="wwwroot/vendor/three.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(UI)/node_modules/@fontsource/barlow-condensed/LICENSE" Link="wwwroot/vendor/barlow.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/stardos-stencil/LICENSE" Link="wwwroot/vendor/stardos.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/allerta-stencil/LICENSE" Link="wwwroot/vendor/allerta.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(UI)/node_modules/@fontsource/special-elite/LICENSE" Link="wwwroot/vendor/special-elite.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -61,7 +61,7 @@ npm.cmd --prefix .\GhostProtocol.UI ci
 dotnet run --project .\GhostProtocol.API --urls http://127.0.0.1:8080
 ```
 
-Open `http://127.0.0.1:8080`. The .NET build copies the client modules, Three.js, font and notices into the output. Rebuild after UI edits. The game needs no separate frontend service, database or external asset host.
+Open `http://127.0.0.1:8080`. The .NET build copies the client modules, Three.js, fonts and notices into the output. Rebuild after UI edits. The game needs no separate frontend service, database or external asset host.
 
 ## Checks
 

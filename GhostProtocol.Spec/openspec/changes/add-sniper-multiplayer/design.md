@@ -44,9 +44,15 @@ Use a shared weather timeline and a consistent flight model for server shots and
 
 Draw the blurred surroundings, the first-person weapon, then the magnified disc, in that order. Match the reticle housing to the disc at 72% of the shorter viewport dimension. The bolt and receiver remain below it. Drive the five and ten brass case models from private server inventory, not clicks or cooldown timers. Keep the sight, slide, grip and cutaway magazine on the pistol model.
 
+### Present the menu as field equipment
+
+The menu is an olive-drab steel field set docked along the bottom of the live scene, not a themed web page. It has a stencilled nameplate, the callsign on a stamped identity tag, heavy Host and Join keys with engaged lamps (Host carries a yellow identification band) and a link lamp that blinks amber until the server answers. Forms are paperwork on canvas-covered boards that rest on the set: a request form to host, a session directory to join, and the lobby as a five-paragraph operation order (situation and terrain map, mission, execution rules, personnel, signal log). In the lobby the set folds to a status strip. Pause, scoreboard, settings and errors use the same paper, binder and teletype materials.
+
+Typefaces follow how a mark was made: crate stencil for the name, painted equipment stencil for keys and stamps, printed condensed gothic for form labels and typewriter for entries and live data. Paint wear, paper fibre, canvas weave and stamp ink are generated in CSS and inline SVG; all fonts are bundled with licences. Keep every control a native button, input, select or checkbox so keyboard focus and testing are unchanged.
+
 ### Enter play on the server start message
 
-Use a night-blue and signal-yellow operator screen over the live world, with a callsign shuffle, paired session actions and stacked mode choices. Share the radio word list with the server; bots choose unused words. Keep lobby rules authoritative. Enable the pistol for new rooms, not as a saved host preference.
+Show a callsign shuffle, paired session actions and stacked mode choices over the live world. Share the radio word list with the server; bots choose unused words. Keep lobby rules authoritative. Enable the pistol for new rooms, not as a saved host preference.
 
 Activate local controls for all players on start. Mouse capture is separate: a browser can reject pointer lock on a remote start or after Escape. Keep the game live and retry capture on mouse input. Escape or capture loss releases held controls; Escape from the menu resumes. Rate-limit wheel bursts and send the same switch intent as Q.
 

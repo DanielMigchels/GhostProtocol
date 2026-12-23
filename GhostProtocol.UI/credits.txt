@@ -7,6 +7,18 @@ No external asset server is required.
 Three.js r180 - MIT - https://threejs.org/
 Bundled licence: /vendor/three.txt
 
-Barlow Condensed ExtraBold - SIL Open Font License 1.1
+Barlow Condensed SemiBold and ExtraBold - SIL Open Font License 1.1
 https://github.com/jpt/barlow (distributed via @fontsource/barlow-condensed)
 Bundled licence: /vendor/barlow.txt
+
+Stardos Stencil Bold - Vernon Adams - SIL Open Font License 1.1
+Distributed via @fontsource/stardos-stencil
+Bundled licence: /vendor/stardos.txt
+
+Allerta Stencil - Matt McInerney - SIL Open Font License 1.1
+Distributed via @fontsource/allerta-stencil
+Bundled licence: /vendor/allerta.txt
+
+Special Elite - Astigmatic - Apache License 2.0
+Distributed via @fontsource/special-elite
+Bundled licence: /vendor/special-elite.txt
