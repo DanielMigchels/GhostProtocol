@@ -74,7 +74,7 @@ Grass conceals; concrete stops rounds. Keep concealment consistent across draw d
 - **Free for All (default):** No teams or friendly symbols. First player to 20 kills wins.
 - **Team Deathmatch:** Two teams start with 50 tickets each. Every death costs that team one ticket. The first team to reach zero loses. After 10 minutes, the team with more tickets wins; equal tickets mean a draw.
 
-On death the player collapses as a ragdoll carrying their momentum and the force of the hit, sliding down steep ground, and only players who could see them before the hit see the fall. Your own view follows your body briefly, never turns toward the shooter, and fades to black before you respawn outside enemy sightlines, close to the action. No killer outline, replay or free camera. The round ends with a scoreboard and a return to the same lobby. If you saw the winning kill, the body finishes falling for a couple of seconds before the scoreboard appears.
+On death the player collapses as a ragdoll carrying their momentum and the force of the hit, sliding down steep ground, and only players who could see them before the hit see the fall. Your own view follows your body briefly, never turns toward the shooter, and fades to black before you respawn outside enemy sightlines, close to the action. A small dog tag names the killer without revealing their location. No killer outline, replay or free camera. The round ends with a scoreboard and a return to the same lobby. If you saw the winning kill, the body finishes falling for a couple of seconds before the scoreboard appears.
 
 ## From browser to match
 

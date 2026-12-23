@@ -39,6 +39,7 @@ let yaw = 0,
   stance = 0,
   aim = false,
   dying = false,
+  deathLife,
   lastBeat,
   latency = 0,
   pingTime,
@@ -88,6 +89,7 @@ function show(id) {
     state = null;
     release();
     view?.reset();
+    $('death-tag').hidden = true;
     $('hud').hidden = $('score').hidden = $('pause').hidden = true;
     audio.weather(0);
   }
@@ -348,6 +350,8 @@ function snapshot(msg) {
     stance = 0;
     aim = false;
     dying = false;
+    deathLife = undefined;
+    $('death-tag').hidden = true;
     keys.clear();
   }
   state = msg;
@@ -401,6 +405,8 @@ function receive(msg) {
       clearTimeout(scoreTimer);
       $('score').hidden = true;
       dying = false;
+      deathLife = undefined;
+      $('death-tag').hidden = true;
       lastBeat = undefined;
       view.reset();
       view.ballistics(msg.speed, msg.push);
@@ -419,12 +425,21 @@ function receive(msg) {
       const own = msg.id === me;
       lastDown = performance.now();
       view.fall(msg, own);
-      if (own) dying = true;
+      if (own) {
+        dying = true;
+        deathLife = msg.life;
+      }
       if (state) state.seen = state.seen.filter((p) => p.id !== msg.id);
       audio.thud(vec(msg.position).distanceTo(view.position));
       describe(own ? 'Eliminated' : 'Target down');
       break;
     }
+    case 'eliminatedBy':
+      if (playing && dying && msg.life === deathLife) {
+        $('death-callsign').textContent = msg.name;
+        $('death-tag').hidden = false;
+      }
+      break;
     case 'shot':
       if (msg.own) view.kick = 1;
       audio.shot(msg);
@@ -462,6 +477,7 @@ function receive(msg) {
       scoreTimer = setTimeout(
         () => {
           finaleInput.aim = false;
+          $('death-tag').hidden = true;
           $('hud').hidden = true;
           $('score').hidden = false;
           score(msg, true);

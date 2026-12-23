@@ -76,6 +76,8 @@ Waiting for the next periodic snapshot made kills feel late. The server now send
 
 Each client seeds a cosmetic Verlet ragdoll from the same posed soldier: sixteen body joints plus the rifle butt and muzzle, distance constraints, terrain, block and boundary collision, and friction low enough to slide down the central hill. The event includes the victim's equipped weapon, movement, aim, bolt and reload phase. The simulation differs slightly between clients and never affects hits. It rests after a few seconds, then sinks away. The victim's camera follows the head joint of their own ragdoll for half a second and then fades to black. It never turns toward or shows the shooter. The respawn delay drops from 2.2 s to 1.6 s. Rifle muzzle velocity rises from 165 to 210 m/s and the wind factor from 7 to 8, which shortens long flights while keeping drop and drift readable. The server and the scoped correction aid share both numbers.
 
+After the fall event, the server privately sends the victim the killer's callsign and victim life number. A dog tag displays the name until respawn or the results screen; witnesses receive no new killer identification, and stale messages from an earlier life are ignored.
+
 ### Model the equipment once, in metres
 
 Build the soldier around the server's eye heights. Pose the pelvis, spine and feet against the terrain and solve the elbows from the shoulders and weapon grips. Use the same silhouette for the lobby, visible opponents and falls. Keep the existing eye camera and server hit volumes; joints are presentation only.

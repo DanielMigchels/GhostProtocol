@@ -90,8 +90,9 @@ async function enter(page) {
 }
 try {
   // A staged fall that the host sees just before the server ends the round. Later packets wait until it is checked.
-  let finalFall, ended, held;
+  let finalFall, ended, held, inject;
   const { page: host, frames } = await client('North', (packet, send) => {
+    inject = send;
     if (held) return held.push(() => send(packet));
     if (packet.type === 'results' && finalFall) {
       send(finalFall);
@@ -161,6 +162,30 @@ try {
   await guest.waitForSelector('#hud');
   assert.ok(await guest.isHidden('#pause'));
   await enter(host);
+  const living = frames.findLast((m) => m.type === 'state');
+  const hostId = frames.find((m) => m.type === 'joined').id;
+  inject({
+    type: 'down',
+    id: hostId,
+    life: living.self.life,
+    position: living.self.position,
+    yaw: living.self.yaw,
+    pitch: living.self.pitch,
+    eyeHeight: living.self.eyeHeight,
+    velocity: { x: 0, y: 0, z: 0 },
+    direction: { x: 0, y: 0, z: 1 },
+    force: 6
+  });
+  inject({ type: 'eliminatedBy', life: living.self.life, name: '<South & Co>' });
+  await host.waitForSelector('#death-tag');
+  assert.equal(await host.locator('#death-callsign').textContent(), '<South & Co>');
+  assert.equal(await host.locator('#death-callsign').locator('*').count(), 0);
+  assert.ok(await guest.isHidden('#death-tag'), 'A witness should not see the victim’s tag');
+  await capture(host, 'death-tag');
+  inject({ ...living, self: { ...living.self, life: living.self.life + 1 } });
+  await host.waitForSelector('#death-tag', { state: 'hidden' });
+  inject({ type: 'eliminatedBy', life: living.self.life, name: 'Stale' });
+  assert.ok(await host.isHidden('#death-tag'), 'An old death must not restore the tag');
   const reloadPose = await host.evaluate(async () => {
     const { weapon } = await import('/weapon.js');
     const gun = weapon();

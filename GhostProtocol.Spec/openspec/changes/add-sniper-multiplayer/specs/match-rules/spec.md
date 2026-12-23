@@ -85,13 +85,14 @@ Free for All SHALL have no teams, friendly markers or shared tickets. Each parti
 
 ### Requirement: Fast return to play
 
-During an active round, a death SHALL interrupt control, let the camera fall for about half a second, fade to black and return the player to a protected spawn within two seconds when one is safe. The game SHALL NOT reveal the killer through a replay, outline, third-person view or free camera.
+During an active round, a death SHALL interrupt control, let the camera fall for about half a second, fade to black and return the player to a protected spawn within two seconds when one is safe. A dog tag SHALL privately show the killer's callsign until respawn. The game SHALL NOT reveal the killer through a replay, outline, third-person view or free camera.
 
 #### Scenario: Respawn during a firefight
 
 - **WHEN** a wounded player dies while a safe point is available
 - **THEN** the player returns ready to move, unwounded, with a loaded rifle and a short route to the fight
 - **AND** the camera never follows the killer
+- **AND** a dog tag identifies the killer without showing their position, and disappears on respawn
 
 ### Requirement: Prompt elimination feedback
 

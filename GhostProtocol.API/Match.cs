@@ -414,6 +414,7 @@ sealed class Room(string title, Player host, string password, Random? seed = nul
             force = pistol ? 2.5f : 6f
         };
         foreach (var o in witnesses) o.Send!(down);
+        victim.Send?.Invoke(new { type = "eliminatedBy", life = victim.Life, name = shooter.Name });
         victim.Stop();
         victim.Respawn = Time + RespawnDelay;
         if (Teams && --Tickets[victim.Team] == 0)

@@ -278,6 +278,12 @@ var fallen = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonEl
     heard["Watcher"].Single(m => m.Contains("\"type\":\"down\"")));
 Check(fallen.GetProperty("pistol").GetBoolean() && Math.Abs(fallen.GetProperty("reloadProgress").GetDouble() - .5) < .001,
     "A witnessed fall should start with the victim's weapon and reload pose");
+var killerTag = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(
+    heard["Victim"].Single(m => m.Contains("\"type\":\"eliminatedBy\"")));
+Check(killerTag.GetProperty("name").GetString() == shooter.Name && killerTag.GetProperty("life").GetInt32() == victim.Life,
+    "The victim should receive the killer's callsign for the correct life");
+Check(!heard["Shooter"].Concat(heard["Watcher"]).Concat(heard["Hidden"]).Any(m => m.Contains("\"eliminatedBy\"")),
+    "The killer's callsign should only be sent to the victim");
 arena.Players.ForEach(p => p.BoltUntil = 0);
 shooter.Rifle = 5;
 shooter.Pistol = false;

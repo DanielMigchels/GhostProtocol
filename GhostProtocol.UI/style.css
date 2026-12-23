@@ -1530,6 +1530,48 @@ dd {
   opacity: 0;
   transition: none;
 }
+#death-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: min(250px, 70vw);
+  box-sizing: border-box;
+  padding: 14px 18px 14px 32px;
+  border: 2px solid #969984;
+  border-radius: 14px;
+  background: #b7b7a3;
+  color: #242920;
+  box-shadow: inset 0 0 0 2px #686e61, 0 4px 18px #000b;
+  font: var(--typed);
+}
+#death-tag::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: #272d26;
+  box-shadow: 0 0 0 2px #73796a;
+}
+#death-tag span,
+#death-tag strong {
+  display: block;
+}
+#death-tag span {
+  font: var(--printed);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+#death-tag strong {
+  margin-top: 5px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
 #scope,
 #friendly,
 #point {
